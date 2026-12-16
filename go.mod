@@ -1,6 +1,6 @@
 module solakaka-sm809pro
 
-go 1.24
+go 1.27
 
 require github.com/webview/webview_go v0.0.0
 

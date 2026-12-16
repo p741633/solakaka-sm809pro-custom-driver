@@ -171,6 +171,10 @@ Requirements on Arch Linux:
 sudo pacman -S --needed go gcc pkgconf gtk3 webkit2gtk-4.1 libnotify kdialog kconfig
 ```
 
+Arch's `go` package tracks the latest stable Go release. This project requires
+**Go 1.27 or newer**; see [docs/BUILD.md](docs/BUILD.md) for the toolchain
+setup and the complete build details.
+
 Build:
 
 ```bash

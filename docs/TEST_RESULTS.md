@@ -2,8 +2,11 @@
 
 **Date:** 2026-12-16
 **Host:** Arch Linux, x86_64 (kernel 7.3.8)
-**Toolchain:** Go 1.24.5, gcc 16.2.1, GTK 3.24.52, WebKitGTK 2.54.5,
-Firefox 162, geckodriver 0.36.0, makepkg 7.1.0
+**Toolchain:** Go 1.27.5, gcc 16.2.1, GTK 3.24.52, WebKitGTK 2.54.5,
+Firefox 162, geckodriver 0.37.1, makepkg 7.1.0
+
+The module targets Go 1.27 (`go.mod`); the checks below were run with Go
+1.27.5.
 
 The physical hardware present during this work was a Holtek `04d9:a09f` mouse
 from the original project. **No SOLAKAKA SM809 Pro was attached.** Therefore
@@ -21,16 +24,24 @@ Result: exit code 0.
 
 ```text
 ?   solakaka-sm809pro/cmd/solakaka-sm809pro  [no test files]
-ok  solakaka-sm809pro/internal/app           0.027s
-ok  solakaka-sm809pro/internal/device        0.003s
+ok  solakaka-sm809pro/internal/app           0.031s
+ok  solakaka-sm809pro/internal/device        0.004s
 ?   solakaka-sm809pro/internal/gui           [no test files]
-ok  solakaka-sm809pro/internal/hidraw        0.004s
-ok  solakaka-sm809pro/internal/platform      0.004s
-ok  solakaka-sm809pro/internal/sm809pro      0.003s
-ok  solakaka-sm809pro/internal/store         0.006s
+ok  solakaka-sm809pro/internal/hidraw        0.005s
+ok  solakaka-sm809pro/internal/platform      0.005s
+ok  solakaka-sm809pro/internal/sm809pro      0.004s
+ok  solakaka-sm809pro/internal/store         0.007s
 ok  solakaka-sm809pro/internal/usb           0.003s
-ok  solakaka-sm809pro/web                    0.004s
+ok  solakaka-sm809pro/web                    0.005s
 ```
+
+A race-enabled run also passed:
+
+```bash
+go test -race -count=1 ./...
+```
+
+Result: exit code 0 for every package.
 
 The protocol test suite compares every available reference fixture packet
 byte-for-byte (`TestEncodersMatchReference`), including the final sequence
@@ -39,6 +50,9 @@ counter state from the reference web driver.
 ## Static checks
 
 ```bash
+gofmt -l cmd internal web
+go mod tidy -diff
+go mod verify
 go vet ./...
 node --check web/app.js
 node --check web/keys.js
@@ -48,7 +62,9 @@ sh -n packaging/build-package.sh packaging/install-udev.sh \
 bash -n packaging/PKGBUILD
 ```
 
-All completed with exit code 0 and no reported issues.
+All completed with exit code 0 and no reported issues. `gofmt` reported no
+files, `go mod tidy -diff` produced no diff, and `go mod verify` reported
+`all modules verified`.
 
 ## Application build
 
@@ -63,8 +79,9 @@ Result:
 0.1.0
 ```
 
-The executable built successfully (about 11 MiB). It links the system GTK 3 /
-WebKitGTK 4.1 libraries and refuses to start as root.
+The executable built successfully (about 12 MiB). `go version -m` reports Go
+1.27.5, and the binary links the system GTK 3 / WebKitGTK 4.1 libraries. It
+refuses to start as root.
 
 ## GUI smoke test
 
@@ -100,14 +117,20 @@ logs showed the local UI server and WebKit X11 compatibility renderer. This
 verifies native GTK/WebKit window creation; it does not exercise a real KDE
 Plasma Wayland session or any physical mouse.
 
+The host's default NVIDIA EGL stack crashed Xvfb itself in this environment, so
+the Xvfb test used Mesa software rendering (`LIBGL_ALWAYS_SOFTWARE=1`,
+`GALLIUM_DRIVER=llvmpipe`). This is a host/display detail, not an application
+failure.
+
 ## Arch package
 
 ```bash
 GOCACHE="$(pwd)/.gocache" ./packaging/build-package.sh
 ```
 
-Result: `solakaka-sm809pro-0.1.0-1-x86_64.pkg.tar.zst` was built successfully.
-The package contains the binary, launcher, hicolor icons, udev rule, docs,
+Result: `solakaka-sm809pro-0.1.0-1-x86_64.pkg.tar.zst` was built successfully
+with Go 1.27.5; the PKGBUILD's `go>=1.27` build dependency was satisfied. The
+package contains the binary, launcher, hicolor icons, udev rule, docs,
 screenshots, README, licence notices and third-party licence files.
 
 An initial `makepkg` attempt in the sandbox failed only because the home Go build

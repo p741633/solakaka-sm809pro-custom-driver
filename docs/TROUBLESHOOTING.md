@@ -171,6 +171,20 @@ records are not hardware evidence.
   check the Wayland/X11 session.
 - See the log files under the state directory (`app.log`, `errors.log`).
 
+## The build fails with an old Go toolchain
+
+`go build` must use Go 1.27 or newer. If it reports that `go.mod` requires a
+newer Go version, update the toolchain. On Arch Linux the `go` package tracks
+the latest stable release:
+
+```bash
+sudo pacman -Syu go
+go version
+```
+
+See [BUILD.md](BUILD.md) for the toolchain instructions and full build
+requirements.
+
 ## Reporting a hardware problem
 
 Capture read-only evidence first:

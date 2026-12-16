@@ -17,8 +17,26 @@ Recommended runtime extras for full KDE integration:
 sudo pacman -S --needed kdialog kconfig kde-cli-tools
 ```
 
-The Go module is self-contained apart from the vendored binding. Go 1.24 or
-newer is recommended.
+The Go module is self-contained apart from the vendored binding. It requires
+Go 1.27 or newer, as recorded by the `go` directive in `go.mod`. No
+`toolchain` directive is set, so a newer Go release works without changing
+the module file.
+
+## Go toolchain on Arch Linux
+
+The `go` package in the Arch repositories tracks the latest stable Go release.
+Install or update it with:
+
+```bash
+sudo pacman -Syu go
+go version   # expect go1.27.x or newer
+```
+
+The PKGBUILD declares `go>=1.27` as a build dependency. If the repositories do
+not yet provide the required release, install the current Linux archive from
+[go.dev/dl](https://go.dev/dl/) according to the
+[official installation instructions](https://go.dev/doc/install). Do not use
+beta, release-candidate or development builds.
 
 ## Fetch and build
 

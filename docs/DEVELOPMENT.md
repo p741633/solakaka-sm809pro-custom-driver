@@ -18,6 +18,12 @@
 | `packaging` | Arch PKGBUILD, desktop entry, icons, udev rule and install scripts |
 | `docs` | Protocol, architecture, support, build/install, testing and verification docs |
 
+## Toolchain
+
+Use Go 1.27 or newer. On Arch Linux the `go` package tracks the latest stable
+release; see [BUILD.md](BUILD.md) for the toolchain installation and the full
+build requirements.
+
 ## Development commands
 
 ```bash

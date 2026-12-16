@@ -10,7 +10,7 @@ arch=('x86_64' 'aarch64')
 license=('MIT')
 url="https://github.com/p741633/solakaka-sm809pro-custom-driver"
 depends=('gtk3' 'webkit2gtk-4.1' 'libnotify')
-makedepends=('go' 'gcc' 'pkgconf')
+makedepends=('go>=1.27' 'gcc' 'pkgconf')
 optdepends=(
   'kdialog: native KDE save/open dialogs'
   'kconfig: kreadconfig6/kwriteconfig6 for the KDE double-click interval'

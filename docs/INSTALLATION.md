@@ -2,6 +2,10 @@
 
 ## From source
 
+Building requires Go 1.27 or newer together with the GTK 3/WebKitGTK 4.1
+build packages. See [BUILD.md](BUILD.md) for the Arch Linux toolchain
+instructions and the complete dependency list.
+
 Build first (see [BUILD.md](BUILD.md)):
 
 ```bash
