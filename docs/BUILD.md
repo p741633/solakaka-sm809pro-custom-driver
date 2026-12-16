@@ -1,0 +1,127 @@
+# Building
+
+## Requirements
+
+This is a Linux-only application. It uses cgo for GTK 3/WebKitGTK and a
+vendored `webview_go` binding.
+
+On Arch Linux:
+
+```bash
+sudo pacman -S --needed go gcc pkgconf gtk3 webkit2gtk-4.1 libnotify
+```
+
+Recommended runtime extras for full KDE integration:
+
+```bash
+sudo pacman -S --needed kdialog kconfig kde-cli-tools
+```
+
+The Go module is self-contained apart from the vendored binding. Go 1.24 or
+newer is recommended.
+
+## Fetch and build
+
+```bash
+cd solakaka-sm809pro-custom-driver
+go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
+```
+
+Equivalent package-oriented command:
+
+```bash
+CGO_ENABLED=1 go build -trimpath -buildvcs=false \
+  -ldflags "-s -w -X main.version=0.1.0" \
+  -o solakaka-sm809pro ./cmd/solakaka-sm809pro
+```
+
+The build compiles all packages under `./internal/*`, embeds `web/*` through
+`embed`, links GTK 3 and WebKitGTK 4.1 through cgo, and writes the executable to
+the path given by `-o`.
+
+Verify:
+
+```bash
+./solakaka-sm809pro --version
+./solakaka-sm809pro --help
+ldd ./solakaka-sm809pro
+```
+
+The GUI must not be started with `sudo`. The udev rule is installed separately
+with root privileges.
+
+## Tests
+
+```bash
+go test ./...
+go vet ./...
+```
+
+The protocol package's tests compare packet bytes to reference fixtures and
+need no hardware. The remaining tests use fake backends or the explicit mock
+backend. No test requires a physical SM809 Pro.
+
+Optional JavaScript syntax checks if Node is available:
+
+```bash
+node --check web/app.js
+node --check web/keys.js
+```
+
+## Arch package
+
+```bash
+./packaging/build-package.sh
+```
+
+This creates a source archive, runs `makepkg` in a temporary directory and
+writes the `solakaka-sm809pro-*.pkg.tar.*` package under `dist/`. The PKGBUILD
+declares GTK 3, WebKitGTK 4.1 and libnotify as dependencies, installs the
+binary, launcher, icons, udev rule, docs and licence notices.
+
+The local package is intended for development. For a published package, replace
+the local archive source in `packaging/PKGBUILD` with a tagged release URL and
+pin its checksum.
+
+## Per-user launcher
+
+For a source checkout without installing a package:
+
+```bash
+./packaging/install-user.sh
+```
+
+If the binary is not in the current checkout root, set
+`SM809PRO_BIN=/path/to/solakaka-sm809pro`. Remove the launcher/icons with:
+
+```bash
+./packaging/install-user.sh --uninstall
+```
+
+This does not install the udev rule.
+
+## udev
+
+Install the rule once:
+
+```bash
+sudo ./packaging/install-udev.sh
+```
+
+It installs `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, reloads udev and
+triggers hidraw/04f3 USB devices. The `uaccess` tag grants the active desktop
+user access to the target hidraw nodes. The rule covers all six identities:
+
+- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group);
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (reported physical group).
+
+See [INSTALLATION.md](INSTALLATION.md).
+
+## Notes
+
+- The application refuses root.
+- It never uses libusb, USBFS, kernel-driver detachment or firmware flashing.
+- If the checkout was built for a non-Linux platform, the build is not
+  supported: the code uses Linux hidraw ioctls and sysfs.
+- The `webview_go` replacement points at `./third_party/webview_go`; keep the
+  `third_party` directory with the source.

@@ -1,0 +1,189 @@
+# Troubleshooting
+
+## The mouse is not listed
+
+The application deliberately lists only the supported SM809 Pro identities:
+
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (reported physical group);
+- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group).
+
+Check the physical IDs and hidraw nodes:
+
+```bash
+lsusb
+ls -l /sys/class/hidraw
+for h in /sys/class/hidraw/hidraw*; do
+  [ -e "$h/device/uevent" ] && grep -H -E 'HID_ID|HID_NAME|HID_PHYS' "$h/device/uevent"
+done
+```
+
+The application groups all HID nodes of one USB/Bluetooth device into one
+entry. If several supported devices are present, it asks you to choose rather
+than guessing.
+
+An old Holtek `04d9:a09f` mouse is not a target. The Holtek protocol and USBFS
+path were removed from this project.
+
+## Permission denied / no accessible hidraw node
+
+This usually means the udev rule did not apply to the current node:
+
+```bash
+sudo ./packaging/install-udev.sh
+```
+
+Then unplug/reconnect the mouse. For Bluetooth, reconnect the pairing. You can
+force a hidraw retrigger manually:
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw
+```
+
+Do not run the GUI with sudo. It refuses root by design. Check the **Device**
+page's per-node access details.
+
+If a rule exists but does not cover the current PID, update it. The bundled rule
+covers all six supported identities.
+
+## Compatibility gate fails
+
+The Device page lists every check. Common causes:
+
+- **Incompatible**: no vendor usage-page collection, or the required input 4 /
+  feature 5 / feature 6 sizes are absent. This is a deliberate refusal to write
+  a non-matching HID device.
+- **Permission denied**: see above.
+- **Verification failed**: the live feature-report-5 probe did not return a
+  plausible status with a known sensor. Reconnect and click **Verify
+  communication**. A feature-report layout change requires protocol
+  investigation; do not force a write.
+- **Status pending**: no valid status has arrived yet. Wait for a poll or click
+  **Read-only status poll**.
+- **Mouse offline**: the dongle reports link 0. Wake/reconnect the mouse.
+- **Not verified / verification failed**: verify again after reconnecting.
+
+A PID match alone is never enough. For the `809x` group, the report descriptor
+and status probe are the verification evidence.
+
+## Bluetooth problems
+
+- Pair/reconnect after installing the udev rule.
+- Status on Bluetooth is read through feature report 5 because input report 4
+  may be silent. If feature report 5 fails, the gate stays closed.
+- Settings-memory read is not available over Bluetooth; this is intentional,
+  not a bug.
+- Check that the HID bus is Bluetooth (`0005`). The app rejects a Bluetooth PID
+  on the wrong bus.
+
+## 2.4 GHz dongle problems
+
+- The dongle and mouse are separate in the sense that the dongle must have the
+  mouse paired/online. A link of 0 closes the write gate.
+- **Read from mouse** is intentionally unavailable over the dongle. The
+  reference project established that the dongle itself answers IAP `0xBF`.
+- Use the USB cable for memory reads.
+- If the mouse is sleeping, wake it and wait for the next status poll.
+
+## Battery shows an em dash
+
+The firmware sends misleading battery values for the first seconds after a link
+comes up. The app suppresses those values, keeps a previous stable value if it
+has one, and shows an em dash when no trustworthy reading exists yet. It also
+filters the 10% step jitter documented by the reference. Wait about 15 seconds
+after connecting. A charging cable may be required if the mouse is off.
+
+## DPI cannot be edited
+
+The DPI limits depend on the live sensor type. Connect and verify a mouse
+first. If no sensor is known, the UI disables DPI editing instead of assuming
+PAW3311. If a value is invalid for the reported sensor, the row is marked and
+the server rejects it on apply.
+
+The reference allows values from `2 × sensor step` to the sensor maximum in
+step increments.
+
+## A polling rate is not offered
+
+Only rates supported by the connected firmware are offered. For example, a
+status report with max-rate code `1` exposes 125, 250, 500 and 1000 Hz. A saved
+profile with a rate the current connection does not report is shown as
+unsupported and rejected on apply. Connect the matching mode or choose an
+offered rate.
+
+## Apply says “no configuration packet was written”
+
+The requested groups already match the app's own record of acknowledged writes
+or a read from the mouse. This is the diff protection. If the mouse was changed
+by another tool or reset, use **Write entire profile** on the Device page, which
+explicitly forces all groups. The local journal is not a live device read.
+
+## The write failed or was only partially acknowledged
+
+- `not-acknowledged`: the firmware did not return the documented acknowledgment
+  after three attempts. The command's effect may be unknown.
+- `write-partial`: at least one group was acknowledged, then a later group
+  failed. The app records only completed groups. Reconnect and apply the
+  remaining groups again.
+- `device-disconnected` / `permission-denied`: fix the connection/access and
+  retry.
+- A failed `SET_REPORT` does not consume a previous acknowledgement; the sender
+  treats it as a failure.
+
+A successful acknowledgement is **not** proof that the flash sector was
+rewritten or that the physical effect was observed. Re-read status, rely on
+the reference's known behavior, and test physically where possible.
+
+## Memory read fails
+
+- It requires the wired identity (`04f3:809e` or `04f3:026e`).
+- The live compatibility gate must be verified and the IAP feature report
+  `0xBF` must be present.
+- The mouse must report online.
+- A decoded profile that violates the app's primary-button safety rule or
+  contains unsupported macro events (for example cursor movement) is rejected
+  rather than silently changed.
+- Factory-default flash is rejected as “no saved settings”.
+- The read operation never writes flash; a failure does not mean a firmware
+  update is needed.
+
+## OS pointer settings unavailable
+
+These are KDE/KWin host settings, not mouse firmware:
+
+- In mock mode they are disabled intentionally.
+- Without a selected device the app cannot identify the KWin pointer.
+- On non-Plasma/non-Wayland sessions the KWin D-Bus API may not be reachable or
+  may not expose the selected VID:PID. Use KDE System Settings or run the
+  application in a Plasma Wayland session.
+
+## Mock mode is active
+
+The header and Device page show **Demo**. Mock mode did not open a hardware
+node. Exit and start without `--mock`/`SM809PRO_MOCK`. Mock writes, battery and
+records are not hardware evidence.
+
+## The app will not start
+
+- If it reports that it refuses to run as root, run it as the desktop user.
+- If another instance is running, use the existing window or close it first.
+- If no native window can be created, try `--serve` to see the local API/UI, or
+  check the Wayland/X11 session.
+- See the log files under the state directory (`app.log`, `errors.log`).
+
+## Reporting a hardware problem
+
+Capture read-only evidence first:
+
+```bash
+solakaka-sm809pro --diagnostics > sm809pro-diagnostics.json
+solakaka-sm809pro --probe-status > sm809pro-status.json
+```
+
+The diagnostic report contains the device nodes, access state, report sizes,
+raw report descriptors, USB topology, the compatibility checks and the app-side
+journal. It does not contain the API token.
+
+Do not bypass a closed gate by forcing writes. The expected verification stages
+and evidence are described in
+[HARDWARE_VERIFICATION.md](HARDWARE_VERIFICATION.md).

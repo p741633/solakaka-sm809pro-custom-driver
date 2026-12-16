@@ -1,0 +1,179 @@
+# Installation
+
+## From source
+
+Build first (see [BUILD.md](BUILD.md)):
+
+```bash
+go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
+```
+
+Install the udev rule once:
+
+```bash
+sudo ./packaging/install-udev.sh
+```
+
+The installer writes `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, reloads
+the udev rules and triggers hidraw/04f3 USB devices. It grants hidraw access to
+the active local desktop session through `TAG+="uaccess"` for these identities:
+
+| Mode | VID:PID |
+|---|---|
+| Wired USB | `04f3:809e` and reference `04f3:026e` |
+| 2.4 GHz dongle | `04f3:809f` and reference `04f3:026f` |
+| Bluetooth | `04f3:809d` and reference `04f3:026d` |
+
+Unplug and reconnect the mouse after installing or changing the rule. For
+Bluetooth, disconnect and reconnect the pairing.
+
+Then run as your normal desktop user:
+
+```bash
+./solakaka-sm809pro
+```
+
+The application **refuses to run as root**. Root is only for the udev installer
+and package management.
+
+## Arch package
+
+```bash
+./packaging/build-package.sh
+sudo pacman -U dist/solakaka-sm809pro-*.pkg.tar.*
+```
+
+The package installs:
+
+- `/usr/bin/solakaka-sm809pro`
+- `/usr/share/applications/solakaka-sm809pro.desktop`
+- hicolor icons
+- `/usr/lib/udev/rules.d/70-solakaka-sm809pro.rules`
+- README, docs, licence and third-party notices
+
+After installing or upgrading, unplug/reconnect the mouse so the hidraw ACL is
+applied. Run the GUI as a normal user. If the udev rule was installed while the
+mouse was connected, it may be necessary to run:
+
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw
+```
+
+For Bluetooth, reconnect the pairing.
+
+## Per-user launcher
+
+For a source checkout:
+
+```bash
+./packaging/install-user.sh
+```
+
+or, if the binary is elsewhere:
+
+```bash
+SM809PRO_BIN=/path/to/solakaka-sm809pro ./packaging/install-user.sh
+```
+
+Remove it with:
+
+```bash
+./packaging/install-user.sh --uninstall
+```
+
+The launcher is a convenience; it does not install the udev rule.
+
+## Running and flags
+
+```text
+./solakaka-sm809pro                  # native GTK/WebKitGTK window
+./solakaka-sm809pro --mock           # explicit demo; no hardware access
+./solakaka-sm809pro --serve          # loopback UI without native window
+./solakaka-sm809pro --diagnostics    # read-only JSON diagnostic report
+./solakaka-sm809pro --probe-status   # one read-only feature-report 5 poll
+./solakaka-sm809pro --version
+./solakaka-sm809pro --help
+```
+
+The environment variable `SM809PRO_MOCK=1` also enables the mock backend. The
+old variable `SM809_MOCK=1` is accepted as a compatibility alias. The mock
+mode clearly shows **Demo**.
+
+Use `--serve` if you want to inspect the token-protected local UI in a separate
+browser. The URL is printed with its one-time token.
+
+## Data paths
+
+The application follows XDG base directories with app ID
+`solakaka-sm809pro`:
+
+| Data | Path |
+|---|---|
+| Store | `${XDG_CONFIG_HOME:-~/.config}/solakaka-sm809pro/store.json` |
+| Backups | `${XDG_DATA_HOME:-~/.local/share}/solakaka-sm809pro/backups/` |
+| Journal | `${XDG_STATE_HOME:-~/.local/state}/solakaka-sm809pro/last-written.json` |
+| Logs | same state directory: `app.log`, `errors.log` |
+| Lock | `${XDG_RUNTIME_DIR:-...}/solakaka-sm809pro.lock` with state-directory fallback |
+
+This is a separate application with its own `solakaka-sm809pro` XDG paths. It
+does not read or migrate profiles from the original Holtek application; the
+old profile format used different button codes and a different protocol.
+
+Profile switching and local saves do not send configuration commands. Device
+writes happen only through **Apply to mouse** or **Write entire profile** on the
+Device page, after explicit confirmation where required.
+
+## Updating
+
+From a source checkout:
+
+```bash
+go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
+sudo ./packaging/install-udev.sh
+```
+
+From the package:
+
+```bash
+./packaging/build-package.sh
+sudo pacman -U dist/solakaka-sm809pro-*.pkg.tar.*
+```
+
+Local profiles, backups and the app-side write journal are preserved. The
+mouse's flash settings are not touched by an application update.
+
+## Uninstalling
+
+For a package:
+
+```bash
+sudo pacman -Rns solakaka-sm809pro
+```
+
+For a manual rule installation:
+
+```bash
+sudo ./packaging/remove-udev.sh
+```
+
+For the per-user launcher:
+
+```bash
+./packaging/install-user.sh --uninstall
+```
+
+Application data under the XDG paths above is not deleted automatically.
+
+## Permissions troubleshooting
+
+If the Device page reports `permission-denied`:
+
+1. confirm the udev rule is installed and contains the mouse's current PID;
+2. reload udev and trigger hidraw;
+3. unplug/reconnect the mouse (or reconnect Bluetooth);
+4. verify the user is in the active local session and not running the GUI via
+   `sudo`.
+
+The application never detaches kernel drivers or invokes `sudo` itself. See
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md).

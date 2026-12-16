@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=SOLAKAKA SM809 Pro
+GenericName=Mouse Configuration
+Comment=Configure your SOLAKAKA SM809 Pro Tri-Mode mouse
+Exec=solakaka-sm809pro
+Icon=solakaka-sm809pro
+Terminal=false
+Categories=Settings;HardwareSettings;Utility;
+Keywords=mouse;gaming;solakaka;sm809;sm809pro;tri-mode;hid;buttons;elan;
+StartupNotify=true
+StartupWMClass=Solakaka-sm809pro

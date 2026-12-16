@@ -1,0 +1,215 @@
+package store
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"solakaka-sm809pro/internal/sm809pro"
+)
+
+func openTestStore(t *testing.T) (*Store, string) {
+	t.Helper()
+	dir := t.TempDir()
+	s, err := Open(filepath.Join(dir, "config", "store.json"), filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, dir
+}
+
+func TestOpenCreatesOneValidProfile(t *testing.T) {
+	s, _ := openTestStore(t)
+	snap := s.Snapshot()
+	if snap.SchemaVersion != SchemaVersion || len(snap.Profiles) != 1 {
+		t.Fatalf("store = %+v", snap)
+	}
+	p := snap.Profiles[0]
+	if p.Name != "Default" || p.Buttons != sm809pro.DefaultButtons() {
+		t.Fatalf("defaults not used: %+v", p)
+	}
+	if snap.Settings.LastSequence != 1 || snap.Settings.Theme != "system" {
+		t.Fatalf("settings = %+v", snap.Settings)
+	}
+}
+
+func TestSaveRejectsLockedPrimaryButtonChange(t *testing.T) {
+	s, _ := openTestStore(t)
+	p := s.Snapshot().Profiles[0]
+	p.Buttons[11] = sm809pro.Button{Kind: sm809pro.KindMouse, Code: [3]int{16, 8, 0}}
+	if _, err := s.SaveProfile(p); err == nil {
+		t.Fatal("saved a profile with the left primary click reassigned")
+	}
+}
+
+func TestProfileCRUDAndMacroRoundTrip(t *testing.T) {
+	s, _ := openTestStore(t)
+	created, err := s.Create("Second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	created.Macros = []sm809pro.Macro{{
+		ID: "m1", Name: "Copy", ExecuteType: 2, RepeatCount: 2,
+		Events: []sm809pro.MacroEvent{
+			{Type: "keydown", Code: 6, Delay: 0, Index: 0},
+			{Type: "keyup", Code: 6, Delay: 50, Index: 1},
+		},
+	}}
+	created.Buttons[0] = sm809pro.Button{Kind: sm809pro.KindMacro, MacroID: "m1"}
+	saved, err := s.SaveProfile(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Macros) != 1 || saved.Buttons[0].Kind != sm809pro.KindMacro {
+		t.Fatalf("saved = %+v", saved)
+	}
+	exported, err := s.Export(saved.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exported.Format != ProfileExportFormat || exported.Profile.Macros[0].Name != "Copy" {
+		t.Fatalf("export = %+v", exported)
+	}
+	if err := s.SetActive(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Rename(created.ID, "Renamed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Snapshot().Profiles) != 1 {
+		t.Fatal("delete left the wrong number of profiles")
+	}
+}
+
+func TestImportAssignsNewIDAndNames(t *testing.T) {
+	s, _ := openTestStore(t)
+	p := s.Snapshot().Profiles[0]
+	raw, err := s.Export(p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Import the same profile twice: both names must be unique and both IDs new.
+	for i := 0; i < 2; i++ {
+		imported, err := s.Import([]byte(mustJSON(t, raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if imported.ID == p.ID {
+			t.Fatal("import reused the source profile ID")
+		}
+	}
+	snap := s.Snapshot()
+	if len(snap.Profiles) != 3 {
+		t.Fatalf("profiles after imports = %d", len(snap.Profiles))
+	}
+	seen := map[string]bool{}
+	for _, pr := range snap.Profiles {
+		if seen[strings.ToLower(pr.Name)] {
+			t.Fatalf("duplicate profile name after import: %q", pr.Name)
+		}
+		seen[strings.ToLower(pr.Name)] = true
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	return marshalForTest(t, v)
+}
+
+func TestValidateRejectsUnsupportedPollingRate(t *testing.T) {
+	s, _ := openTestStore(t)
+	p := s.Snapshot().Profiles[0]
+	p.Performance.PollingRateHz = 3000
+	if _, err := s.SaveProfile(p); err == nil {
+		t.Fatal("invalid polling rate saved")
+	}
+}
+
+func TestReserveSequencesPersistsHighWaterMark(t *testing.T) {
+	s, dir := openTestStore(t)
+	first, err := s.ReserveSequences(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != 2 {
+		t.Fatalf("first sequence = %d, want 2", first)
+	}
+	if s.Snapshot().Settings.LastSequence != 4 {
+		t.Fatalf("high-water = %d, want 4", s.Snapshot().Settings.LastSequence)
+	}
+	reopened, err := Open(filepath.Join(dir, "config", "store.json"), filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err = reopened.ReserveSequences(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != 5 {
+		t.Fatalf("sequence after reopen = %d, want 5", first)
+	}
+}
+
+func TestJournalMergePreservesOtherGroups(t *testing.T) {
+	dir := t.TempDir()
+	j, err := OpenJournal(filepath.Join(dir, "last-written.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Merge("device-a", "p1", "Profile", OutcomeAcknowledged, map[string]string{"keys": "sig-k", "light": "sig-l"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Merge("device-a", "p1", "Profile", OutcomeAcknowledged, map[string]string{"light": "sig-l2"}); err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := j.Lookup("device-a")
+	if !ok {
+		t.Fatal("journal record missing")
+	}
+	if rec.Groups["keys"].Signature != "sig-k" || rec.Groups["light"].Signature != "sig-l2" {
+		t.Fatalf("groups = %+v", rec.Groups)
+	}
+	if rec.Groups["light"].Source != OutcomeAcknowledged {
+		t.Fatalf("source = %q", rec.Groups["light"].Source)
+	}
+	if _, ok := j.Lookup("unknown"); ok {
+		t.Fatal("unknown device returned a record")
+	}
+}
+
+func TestBackupAndRestore(t *testing.T) {
+	s, _ := openTestStore(t)
+	created, err := s.Create("Before backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Backup("test"); err != nil {
+		t.Fatal(err)
+	}
+	backups, err := s.Backups()
+	if err != nil || len(backups) == 0 {
+		t.Fatalf("backups = %v, %v", backups, err)
+	}
+	if err := s.Delete(created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreBackup(backups[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Snapshot().Profiles) != 2 {
+		t.Fatal("restore did not bring the deleted profile back")
+	}
+}
+
+func marshalForTest(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

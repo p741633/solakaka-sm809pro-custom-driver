@@ -1,0 +1,20 @@
+post_install() {
+  cat <<'MSG'
+SOLAKAKA SM809 Pro Control installed.
+
+The udev rule for the supported 04f3 SM809 Pro HID identities is installed
+under /usr/lib/udev/rules.d/70-solakaka-sm809pro.rules. If the mouse was
+already connected before installation, its hidraw node may not have the new
+ACL yet. Unplug and reconnect the mouse, or run:
+
+  sudo udevadm control --reload-rules
+  sudo udevadm trigger --subsystem-match=hidraw
+
+For Bluetooth, disconnect and reconnect the mouse pairing after installing the
+rule. Run the GUI as your normal desktop user, never with sudo.
+MSG
+}
+
+post_upgrade() {
+  post_install
+}

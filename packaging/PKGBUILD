@@ -1,0 +1,60 @@
+# Maintainer: SOLAKAKA SM809 Pro Control Linux port contributors
+# Local/source package. Build with packaging/build-package.sh, or place the
+# release tarball named below next to this file and run makepkg.
+
+pkgname=solakaka-sm809pro
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Linux configuration app for the SOLAKAKA SM809 Pro Tri-Mode mouse (Elan VID 04f3)"
+arch=('x86_64' 'aarch64')
+license=('MIT')
+url="https://github.com/p741633/solakaka-sm809pro-custom-driver"
+depends=('gtk3' 'webkit2gtk-4.1' 'libnotify')
+makedepends=('go' 'gcc' 'pkgconf')
+optdepends=(
+  'kdialog: native KDE save/open dialogs'
+  'kconfig: kreadconfig6/kwriteconfig6 for the KDE double-click interval'
+)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+install="$pkgname.install"
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  export CGO_ENABLED=1
+  go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -X main.version=$pkgver" \
+    -o solakaka-sm809pro ./cmd/solakaka-sm809pro
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  install -Dm755 solakaka-sm809pro "$pkgdir/usr/bin/solakaka-sm809pro"
+  install -Dm644 packaging/solakaka-sm809pro.desktop \
+    "$pkgdir/usr/share/applications/solakaka-sm809pro.desktop"
+  install -Dm644 packaging/udev/70-solakaka-sm809pro.rules \
+    "$pkgdir/usr/lib/udev/rules.d/70-solakaka-sm809pro.rules"
+
+  for size in 16 22 24 32 48 64 128 256; do
+    install -Dm644 "packaging/icons/hicolor/${size}x${size}/apps/solakaka-sm809pro.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/solakaka-sm809pro.png"
+  done
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 THIRD_PARTY_NOTICES.md \
+    "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"
+  install -Dm644 third_party/licenses/SM809-Control-LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/SM809-Control-LICENSE"
+  install -Dm644 third_party/webview_go/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/webview_go-LICENSE"
+
+  # Preserve the docs tree so README/docs/screenshot links work inside the
+  # installed documentation.
+  install -d "$pkgdir/usr/share/doc/$pkgname/docs/screenshots"
+  install -m644 README.md LICENSE THIRD_PARTY_NOTICES.md \
+    "$pkgdir/usr/share/doc/$pkgname/"
+  install -m644 docs/*.md "$pkgdir/usr/share/doc/$pkgname/docs/"
+  install -m644 docs/screenshots/*.png \
+    "$pkgdir/usr/share/doc/$pkgname/docs/screenshots/"
+}

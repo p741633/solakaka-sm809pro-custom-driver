@@ -1,0 +1,24 @@
+# Local build output
+/solakaka-sm809pro
+/dist/
+*.pkg.tar.*
+/packaging/*.tar.gz
+/packaging/pkg/
+/packaging/src/
+
+# Development references, browser probes and toolchains
+/.refs/
+/.toolchain/
+/.scratch/
+/.venv/
+/.gocache/
+/.run/
+/.base-upstream/
+/.ref-upstream/
+
+# Go test artefacts
+*.test
+
+# Python cache from the optional UI smoke test
+__pycache__/
+*.pyc
