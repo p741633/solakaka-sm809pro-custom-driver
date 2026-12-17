@@ -22,7 +22,6 @@ func (s *Server) diagnostics() Diagnostics {
 		"Read-only settings-memory access uses feature report 0xBF with write length 0 and command 0 only, and only over the wired identity. The dongle and Bluetooth are refused because the dongle would answer that channel itself.",
 		"Firmware flashing, bootloader entry, IAP writes and the factory-reset command 15 are not exposed. Optional lighting-zone firmware commands 10 are not exposed; only read-only patch detection is performed during a memory read.",
 		"Cursor movement inside macros is not exposed because the reference project confirmed the stock firmware does not execute it correctly.",
-		"The reference project documents 04F3:026E/026F/026D; this physical mouse reports 04F3:809E/809F/809D. Both PID groups require the same descriptor and live status-probe gate before writes are enabled. The visible descriptor evidence in this report is the correct input for resolving that discrepancy on physical hardware.",
 		"No physical SM809 Pro was attached to the environment where this build and its automated tests were produced. Fixture and mock tests are not physical verification.",
 	}
 	return Diagnostics{

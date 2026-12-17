@@ -83,7 +83,7 @@ the real desktop.
 ## Permissions and session
 
 The bundled udev rule sets `MODE="0666"` on the specific USB device nodes and
-HIDRAW nodes of the six supported identities, so the normal desktop user can
+HIDRAW nodes of the three supported identities, so the normal desktop user can
 open them without the GUI invoking `sudo`. The rules match only those exact
 VID/PID pairs and do not add a vendor-wide rule. See
 [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the permission

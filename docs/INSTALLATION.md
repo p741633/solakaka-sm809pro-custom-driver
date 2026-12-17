@@ -27,9 +27,9 @@ setting `MODE="0666"` on the matching nodes for these identities:
 
 | Mode | VID:PID |
 |---|---|
-| Wired USB | `04f3:809e` (verified); reference `04f3:026e` detected for diagnostics only |
-| 2.4 GHz dongle | `04f3:809f`; reference `04f3:026f` detected for diagnostics only |
-| Bluetooth | `04f3:809d`; reference `04f3:026d` detected for diagnostics only |
+| Wired USB | `04f3:809e` (verified) |
+| 2.4 GHz dongle | `04f3:809f` |
+| Bluetooth | `04f3:809d` |
 
 Unplug and reconnect the mouse after installing or changing the rule. For
 Bluetooth, disconnect and reconnect the pairing.
@@ -56,7 +56,7 @@ test -w /dev/hidrawX && echo "HIDRAW Write: OK" || echo "HIDRAW Write: DENIED"
 ```
 
 Run these checks as the normal desktop user, not with `sudo`, because that is
-the context in which the GUI runs. The rules grant access to exactly the six
+the context in which the GUI runs. The rules grant access to exactly the three
 listed VID/PID pairs; they do not add a vendor-wide rule. Static checks in this
 repository validate the rule file and installer, but physical device access
 must be verified on a machine with the mouse attached.

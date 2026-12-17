@@ -5,9 +5,7 @@
 The application deliberately lists only the supported SM809 Pro identities:
 
 - `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; only
-  wired 809e is hardware-verified);
-- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group, detected for
-  diagnostics; configuration gate closed for its different packet layout).
+  wired 809e is hardware-verified).
 
 Check the physical IDs and hidraw nodes:
 
@@ -61,7 +59,7 @@ Do not run the GUI with sudo. It refuses root by design. Check the **Device**
 page's per-node access details.
 
 If a rule exists but does not cover the current PID, update it. The bundled rule
-covers all six supported identities.
+covers all three supported identities.
 
 ## Compatibility gate fails
 
@@ -71,9 +69,6 @@ page shows the current gate state. Common causes:
 - **Incompatible**: no vendor usage-page collection, or the required input 4 /
   feature 6 sizes are absent. This is a deliberate refusal to write a
   non-matching HID device.
-- **Unsupported variant**: the reference 04f3:026x group was detected. Its
-  web-driver packet layout differs from the captured Windows layout and is not
-  implemented, so configuration stays closed.
 - **Permission denied**: see above.
 - **Verification failed**: the live input-report-4 status did not return a
   plausible record with a known sensor. Reconnect and click **Verify
@@ -160,8 +155,8 @@ the reference's known behavior, and test physically where possible.
 
 ## Memory read fails
 
-- It requires the wired `04f3:809e` identity. The memory layout of the
-  reference `04f3:026e` group is not implemented.
+- It requires the wired `04f3:809e` identity; the dongle and Bluetooth modes
+  are refused.
 - The live compatibility gate must be verified and the IAP feature report
   `0xBF` must be present.
 - The mouse must report online.

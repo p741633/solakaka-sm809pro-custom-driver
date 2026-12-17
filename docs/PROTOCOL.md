@@ -77,15 +77,6 @@ only layout evidence. A basic keyboard macro was uploaded, read back from the
 macro slot and erased on the physical mouse. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md).
 
-## Reference PID group
-
-The reference project documents `04f3:026e` (wired), `04f3:026f` (2.4 GHz) and
-`04f3:026d` (Bluetooth). Those identities were not captured with the Windows
-application. Because the reference layout differs from the captured layout,
-this build detects them for read-only diagnostics but keeps their write gate
-closed and does not decode their configuration with the 809x layout. See
-[PID_DISCREPANCY.md](PID_DISCREPANCY.md).
-
 ## Verification status
 
 The wired 04f3:809e protocol is verified against all 67 captures

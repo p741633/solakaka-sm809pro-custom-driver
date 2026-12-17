@@ -41,15 +41,14 @@ func (m Mode) Label() string {
 // Bluetooth has no such endpoint in the vendor protocol.
 func (m Mode) SupportsMemoryRead() bool { return m == ModeWired }
 
-// Identity is one known USB/HID identity. The reference repository documents
-// the 0x026x group; the physical SM809 Pro used for this project reports the
-// 0x809x group. Both are accepted only after the HID compatibility gate.
+// Identity is one known USB/HID identity. The physical SM809 Pro reports the
+// 0x809x group. An identity is accepted only after the HID compatibility gate.
 type Identity struct {
 	VID    uint16 `json:"vid"`
 	PID    uint16 `json:"pid"`
 	Mode   Mode   `json:"mode"`
 	Bus    uint16 `json:"bus"`
-	Group  string `json:"pidGroup"` // reference-026x or reported-809x
+	Group  string `json:"pidGroup"` // supported 809x packet-layout group
 	Source string `json:"source"`
 }
 
@@ -58,9 +57,6 @@ type Identity struct {
 // the live status probe in the device manager.
 func SupportedIdentities() []Identity {
 	return []Identity{
-		{VID: VendorID, PID: 0x026E, Mode: ModeWired, Bus: BusUSB, Group: "026x", Source: "reference repository"},
-		{VID: VendorID, PID: 0x026F, Mode: ModeWireless, Bus: BusUSB, Group: "026x", Source: "reference repository"},
-		{VID: VendorID, PID: 0x026D, Mode: ModeBluetooth, Bus: BusBluetooth, Group: "026x", Source: "reference repository"},
 		{VID: VendorID, PID: 0x809E, Mode: ModeWired, Bus: BusUSB, Group: "809x", Source: "physical SM809 Pro reported by the user"},
 		{VID: VendorID, PID: 0x809F, Mode: ModeWireless, Bus: BusUSB, Group: "809x", Source: "physical SM809 Pro reported by the user"},
 		{VID: VendorID, PID: 0x809D, Mode: ModeBluetooth, Bus: BusBluetooth, Group: "809x", Source: "physical SM809 Pro reported by the user"},
@@ -85,10 +81,8 @@ func IdentityMatchesBus(id Identity, bus uint16) bool {
 
 // ProtocolSupported reports whether this build implements the captured
 // 18-button Windows-application packet layout for the identity's PID group.
-// The reference 026x group used a different web-driver layout (16 buttons,
-// mode-only lighting, different padding); it is still detected for
-// diagnostics, but writing the 809x layout to it would be an unverified
-// operation, so the write gate stays closed.
+// Only the 809x layout is implemented; an unknown group keeps its write gate
+// closed.
 func (id Identity) ProtocolSupported() bool {
 	return id.Group == "809x"
 }

@@ -2,16 +2,11 @@
 
 ## Target identities
 
-| Connection | Reported PID | Reference PID | Linux bus | Mode | Status |
-|---|---|---|---|---|---|
-| USB cable | `04f3:809e` | `04f3:026e` | `0x0003` USB | Wired USB | Captured and hardware-verified |
-| 2.4 GHz dongle | `04f3:809f` | `04f3:026f` | `0x0003` USB | 2.4 GHz Wireless | Same 809x protocol inferred; no capture/hardware test |
-| Bluetooth | `04f3:809d` | `04f3:026d` | `0x0005` Bluetooth | Bluetooth | Same 809x protocol inferred; no capture/hardware test |
-
-The reference `04f3:026e/f/d` group used a different web-driver packet layout
-(16 buttons, feature-5 status, mode-only lighting, 0x81-byte config). It is
-detected for diagnostics, but the write gate stays closed and its memory is
-not decoded with the 809x layout. See [PID_DISCREPANCY.md](PID_DISCREPANCY.md).
+| Connection | PID | Linux bus | Mode | Status |
+|---|---|---|---|---|
+| USB cable | `04f3:809e` | `0x0003` USB | Wired USB | Captured and hardware-verified |
+| 2.4 GHz dongle | `04f3:809f` | `0x0003` USB | 2.4 GHz Wireless | Same 809x protocol inferred; no capture/hardware test |
+| Bluetooth | `04f3:809d` | `0x0005` Bluetooth | Bluetooth | Same 809x protocol inferred; no capture/hardware test |
 
 All HID interfaces of one USB or Bluetooth device are grouped into one UI
 entry by the hidden HID grouping logic.
@@ -45,7 +40,6 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 | Feature | Implementation | Status |
 |---|---|---|
 | Detection of the 809x identities | Grouped hidraw enumeration by USB device/Bluetooth identity | Wired 809e verified; 809f/809d not tested |
-| 026x reference identities | Detected by VID/PID | Diagnostics only; write gate closed |
 | Compatibility gate | Vendor page, input 4, feature 6, live descriptor, live input-report-4 status | Verified on the wired mouse |
 | Buttons (18) | Two 9-action packets, captured order and defaults | Byte-exact against all 17 captures; button-1 hardware round-trip passed |
 | Keyboard, media and mouse actions | Reference action catalog | Implemented; physical output of individual actions not tested |
@@ -128,6 +122,5 @@ The main open questions are:
 - Does the Windows application change lighting brightness/speed or direction
   for any control not exercised in the supplied captures?
 - How are macros assigned to buttons 17 and 18, if at all?
-- What is the reference 04f3:026x layout with the Windows application?
 - Do the physical buttons match the logical numbering used by the Windows
   application and the mouse photograph?

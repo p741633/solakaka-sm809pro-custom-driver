@@ -52,14 +52,9 @@ its original configuration. See
 [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
 **Not hardware-tested in this environment:** the 2.4 GHz dongle (`04f3:809f`),
-Bluetooth (`04f3:809d`), the reference `04f3:026x` group, the visible LED
-effect, physical key/media output, complex macro events and wireless
-persistence. The 809f/809d paths use the same code and report layout as 809e
-but have no capture or hardware evidence. The 026x group is detected for
-read-only diagnostics; its write gate is closed because the published
-web-driver layout differs from the captured Windows application (16 buttons,
-feature-5 status, mode-only lighting). A different variant would be needed for
-it.
+Bluetooth (`04f3:809d`), the visible LED effect, physical key/media output,
+complex macro events and wireless persistence. The 809f/809d paths use the same
+code and report layout as 809e but have no capture or hardware evidence.
 
 Packet encoders are compared byte-for-byte with the Windows captures
 (`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
@@ -70,20 +65,16 @@ Packet encoders are compared byte-for-byte with the Windows captures
 
 ## Supported USB identities
 
-| Connection mode | Captured/reported PID | Reference PID | HID transport | Status |
-|---|---|---|---|---|
-| Wired USB | `04f3:809e` | `04f3:026e` | USB HID raw | Captured and hardware-verified |
-| 2.4 GHz Wireless | `04f3:809f` | `04f3:026f` | USB HID raw (dongle) | Same 809x protocol inferred; not tested |
-| Bluetooth | `04f3:809d` | `04f3:026d` | Bluetooth HID raw | Same 809x protocol inferred; not tested |
+| Connection mode | PID | HID transport | Status |
+|---|---|---|---|
+| Wired USB | `04f3:809e` | USB HID raw | Captured and hardware-verified |
+| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | Same 809x protocol inferred; not tested |
+| Bluetooth | `04f3:809d` | Bluetooth HID raw | Same 809x protocol inferred; not tested |
 
 The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. All
 HID interfaces of one USB/Bluetooth device are grouped so one physical mouse
 is not listed several times. If several target devices are present, the
 application asks the user to choose instead of guessing.
-
-The reference `04f3:026e/026f/026d` identities are still detected. Their
-memory layout is not decoded with the 809x layout and their configuration gate
-stays closed. See [docs/PID_DISCREPANCY.md](docs/PID_DISCREPANCY.md).
 
 ## Features
 
@@ -205,7 +196,7 @@ stays closed. See [docs/PID_DISCREPANCY.md](docs/PID_DISCREPANCY.md).
 ### Linux integration
 
 - udev rules granting read/write access (`MODE="0666"`) to the USB device
-  nodes and HIDRAW nodes for all six target identities.
+  nodes and HIDRAW nodes for all three target identities.
 - GTK/WebKit window, KDE/KWin pointer settings, KDE dialogs and notifications.
 - App icon and desktop entry for Arch packaging.
 
@@ -238,7 +229,7 @@ go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
 
 Install the udev rule once (system operation; the GUI itself must not run as
 root), then reconnect the mouse. The installer writes explicit USB and HIDRAW
-`MODE="0666"` rules for the six supported `04f3` identities, reloads udev and
+`MODE="0666"` rules for the three supported `04f3` identities, reloads udev and
 triggers both subsystems:
 
 ```bash
@@ -279,8 +270,6 @@ sends no configuration packet.
   Its requests require `acknowledge: true`.
 - Before every write the backend re-scans the HID devices and re-verifies the
   live descriptor, identity and link state.
-- The packet-layout variant is checked per PID group. The 026x reference group
-  keeps its configuration gate closed.
 - Local profile and journal backups are made before a device write.
 - A group is recorded only after every packet in it received the firmware's
   acknowledgement (feature report 6, byte 1 == 1). A failed group leaves the
@@ -328,7 +317,6 @@ was exercised with headless Firefox/WebDriver in mock mode. See
 - [Hardware testing and results](docs/HARDWARE_TESTING.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Reference protocol note](docs/PROTOCOL.md)
-- [PID discrepancy investigation](docs/PID_DISCREPANCY.md)
 - [Hardware and feature support](docs/HARDWARE_SUPPORT.md)
 - [Build](docs/BUILD.md)
 - [Installation and udev](docs/INSTALLATION.md)

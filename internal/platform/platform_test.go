@@ -74,7 +74,7 @@ func TestUdevRuleGrantsAccessRequiresActiveAccessRule(t *testing.T) {
 	if ruleGrantsAccess(`SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e"`) {
 		t.Fatal("rule without an access mode or uaccess tag was accepted")
 	}
-	if !ruleGrantsAccess(`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026e", MODE="0666"`) {
+	if !ruleGrantsAccess(`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e", MODE="0666"`) {
 		t.Fatal("MODE=0666 hidraw rule was not recognized")
 	}
 	if ruleGrantsAccess(`SUBSYSTEM=="usb", ATTR{idVendor}=="04d9", ATTR{idProduct}=="a09f", TAG+="uaccess"`) {
@@ -114,15 +114,9 @@ func TestBundledUdevRuleCoversAllTargetIdentities(t *testing.T) {
 		t.Fatal("bundled udev rule was not recognized as hidraw access coverage")
 	}
 	expected := []string{
-		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026e", MODE="0666"`,
-		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026f", MODE="0666"`,
-		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026d", MODE="0666"`,
 		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809e", MODE="0666"`,
 		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809f", MODE="0666"`,
 		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809d", MODE="0666"`,
-		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026e", MODE="0666"`,
-		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026f", MODE="0666"`,
-		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026d", MODE="0666"`,
 		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e", MODE="0666"`,
 		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809f", MODE="0666"`,
 		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809d", MODE="0666"`,

@@ -14,10 +14,8 @@ in [HARDWARE_TESTING.md](HARDWARE_TESTING.md). In summary:
 - The read-only IAP channel was used to map and verify the 0x87-byte,
   18-button configuration layout.
 
-The 2.4 GHz dongle (`04f3:809f`), Bluetooth (`04f3:809d`) and the reference
-`04f3:026e/f/d` group were **not** available. They remain unverified. The 026x
-group is detected for diagnostics but its configuration gate stays closed
-because the web-driver layout differs from the captured Windows application.
+The 2.4 GHz dongle (`04f3:809f`) and Bluetooth (`04f3:809d`) were **not**
+available. They remain unverified.
 
 ## Before connecting or writing
 
@@ -84,8 +82,6 @@ mouse:
    persistence.
 7. Bluetooth: detection, link, status, a write acknowledgement and
    persistence.
-8. An 04f3:026x mouse with the Windows application, if that variant must be
-   supported.
 
 For each mode, repeat the read-only pass, then apply one small group at a time
 from the GUI. Record the mode, gate, status before/after, the applied group,

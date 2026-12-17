@@ -324,22 +324,20 @@ func TestModeSwitchReselectsTheNewSingleConnection(t *testing.T) {
 	}
 }
 
-func TestProtocolVariantGateKeepsReference026xReadOnly(t *testing.T) {
-	ref, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x026E)
-	if !ok || ref.ProtocolSupported() {
-		t.Fatalf("reference 026e identity = %+v, supported=%v", ref, ref.ProtocolSupported())
-	}
-	phys, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x809E)
-	if !ok || !phys.ProtocolSupported() {
-		t.Fatalf("physical 809e identity = %+v, supported=%v", phys, phys.ProtocolSupported())
+func TestProtocolVariantGateKeepsUnimplementedLayoutsReadOnly(t *testing.T) {
+	for _, pid := range []uint16{0x809E, 0x809F, 0x809D} {
+		id, ok := sm809pro.LookupIdentity(sm809pro.VendorID, pid)
+		if !ok || !id.ProtocolSupported() {
+			t.Fatalf("identity %04x = %+v, supported=%v", pid, id, id.ProtocolSupported())
+		}
 	}
 	st := sm809pro.Status{Valid: true, Link: true}
 	gate, detail := writeGate(Compatibility{
 		State: "verified", ProtocolSupported: false,
-		ProtocolDetail: "reference 16-button layout is not implemented",
+		ProtocolDetail: "the packet layout for this identity is not implemented",
 	}, st, true, false)
 	if gate != "protocol-unsupported" || detail == "" {
-		t.Fatalf("reference gate = %q (%q)", gate, detail)
+		t.Fatalf("unimplemented layout gate = %q (%q)", gate, detail)
 	}
 	gate, _ = writeGate(Compatibility{State: "verified", ProtocolSupported: true}, st, true, false)
 	if gate != "ready" {

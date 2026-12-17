@@ -185,7 +185,7 @@ buttons 17 and 18.
   separately, read-only.
 - No macro operation, profile switching or onboard-profile command.
 - No writes of commands 5, 9, 10, 16 or 17.
-- No 04f3:026x, 04f3:809f dongle or 04f3:809d Bluetooth traffic.
+- No 04f3:809f dongle or 04f3:809d Bluetooth traffic.
 - No Windows lighting brightness, speed or direction change; those bytes are
   constant in all captures.
 
@@ -205,8 +205,7 @@ opaque lighting brightness/speed and direction bytes; the 809f/809d protocol
 sharing the 809e layout.
 
 **Reference-only:** commands 5, 9, 10, 16/17 (some hardware-tested as noted),
-the 026x web-driver layout, higher polling codes and sensors other than
-PAW3311.
+higher polling codes and sensors other than PAW3311.
 
 **Unsupported:** firmware flashing, IAP writes, factory reset from the UI,
 lighting zones, cursor movement in macros, host-side macro execution.

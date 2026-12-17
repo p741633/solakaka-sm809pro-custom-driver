@@ -57,8 +57,6 @@ Targets:
   wired USB       04f3:809e (captured and hardware-verified)
   2.4 GHz dongle  04f3:809f (same 809x protocol inferred; not hardware-tested)
   Bluetooth       04f3:809d (same 809x protocol inferred; not hardware-tested)
-  Reference 04f3:026e/026f/026d are detected for diagnostics only; their
-  different web-driver packet layout is not implemented for configuration.
 
 The application runs as a normal desktop user. Install the bundled udev rule
 once to allow access to the hidraw configuration nodes; never run it as root.

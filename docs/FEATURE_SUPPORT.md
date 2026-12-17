@@ -171,11 +171,6 @@ LED colour) was not observed by software.
 - **Connection modes:** wired 809e is verified. The 2.4 GHz 809f and Bluetooth
   809d paths use the same code and report layout but were not captured or
   hardware-tested. Memory read is wired-only.
-- **Reference 04f3:026x:** the web-driver packet layout differs from the
-  captured Windows application. These identities are detected for diagnostics
-  but their write gate stays closed and their memory layout is not decoded
-  with the 809x layout. A future version could add that variant if captures
-  from an 026x device are supplied.
 
 ## Read-only settings memory
 
@@ -201,7 +196,6 @@ LED colour) was not observed by software.
 
 - 2.4 GHz dongle and Bluetooth: status source, report sizes, link behaviour,
   acknowledgement, and whether the IAP channel appears.
-- 04f3:026x with the Windows application, if a variant is needed.
 - Visual LED effect for each lighting mode and colour.
 - Physical output of reassigned keys/media actions and a button-17/18 action.
 - Complex macro events, repeat modes, a delay event and the button-16 slot.

@@ -651,9 +651,6 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 
 - Commands 5, 9, 10 and macro commands 16/17 were not in the Windows captures
   (5, 16 and 17 were tested on hardware; 9 and 10 are not exposed).
-- The reference 04f3:026x web-driver packet layout is not implemented in this
-  build. Those identities are detected, but the write gate stays closed and
-  the 809x memory layout is not used on them.
 - Higher polling-rate codes 17/18/20 and sensors other than the PAW3311 come
   from the reference/web-driver table.
 
@@ -666,14 +663,11 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 
 ## 14. Questions that need more captures
 
-1. Behaviour of the 04f3:026f dongle and 04f3:809d Bluetooth firmware: status
+1. Behaviour of the 04f3:809f dongle and 04f3:809d Bluetooth firmware: status
    source, link byte, report sizes, whether writes return the same
    acknowledgement and whether the IAP channel is present.
-2. The reference 04f3:026x group with the Windows application: does the vendor
-   application use the same 18-button/RGB layout or the 16-button web-driver
-   layout?
-3. Lighting brightness/speed and direction: which Windows controls change
+2. Lighting brightness/speed and direction: which Windows controls change
    bytes 2 and 3 of command 6, and what are the valid ranges?
-4. Which Windows operation assigns a macro to buttons 17/18 (if any)?
-5. The reference-only debounce (command 9) and zones (command 10) values on
+3. Which Windows operation assigns a macro to buttons 17/18 (if any)?
+4. The reference-only debounce (command 9) and zones (command 10) values on
    this firmware.

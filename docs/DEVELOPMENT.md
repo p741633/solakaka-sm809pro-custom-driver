@@ -78,12 +78,10 @@ Windows captures do not contain.
   firmware flashing.
 - Cursor-move macros and other features known not to execute correctly should
   stay unexposed until the firmware is proven otherwise.
-- The PID groups and the reference/observed evidence are documented in
-  [PID_DISCREPANCY.md](PID_DISCREPANCY.md). Do not add an unconditional
-  "compatible" result based only on a VID:PID match. The captured 18-button
-  Windows layout and the reference 16-button web-driver layout differ; the
-  protocol-variant gate keeps the 026x reference group read-only diagnostics
-  until a matching implementation is verified.
+- Do not add an unconditional "compatible" result based only on a VID:PID
+  match. The captured 18-button Windows layout is the implemented protocol;
+  the protocol-variant gate keeps any identity without a matching
+  implementation read-only until that implementation is verified.
 
 ## UI work
 

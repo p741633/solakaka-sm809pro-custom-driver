@@ -54,7 +54,7 @@ func CheckUdev() UdevStatus {
 }
 
 func ruleGrantsAccess(text string) bool {
-	targets := []string{"026e", "026f", "026d", "809e", "809f", "809d"}
+	targets := []string{"809e", "809f", "809d"}
 	for _, line := range strings.Split(text, "\n") {
 		l := strings.ToLower(strings.TrimSpace(line))
 		if l == "" || strings.HasPrefix(l, "#") {

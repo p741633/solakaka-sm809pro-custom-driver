@@ -41,12 +41,12 @@ go vet ./...
   grouping, report descriptor reads, identity parsing and aggregate access.
 - `internal/device`: selection policy, multiple-device safety, disconnect /
   reconnect invalidation, mode switching, closed write gates, partial
-  acknowledgements, memory-read restrictions, the protocol-variant gate for the
-  reference 026x group and the mock backend's deliberate non-evidence. HID role
-  selection is tested with synthetic descriptors, including split
+  acknowledgements, memory-read restrictions, the protocol-variant gate and
+  the mock backend's deliberate non-evidence. HID role selection is tested with
+  synthetic descriptors, including split
   status/command nodes.
 - `internal/platform`: udev rule recognition, the bundled rule's coverage of all
-  six IDs, XDG paths, instance lock and the KWin/kdialog/config integrations
+  three target IDs, XDG paths, instance lock and the KWin/kdialog/config integrations
   with faked command runners.
 - `internal/usb`: a synthetic three-interface descriptor parser fixture (not a
   physical capture).

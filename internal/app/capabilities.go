@@ -18,15 +18,14 @@ const (
 	CapPartiallyVerified = "Partially verified on the physical wired SM809 Pro"
 	CapUnverifiedPath    = "No capture or hardware test for this connection path"
 	CapReferenceOnly     = "Reference-project evidence only; not present in the supplied Windows captures"
-	CapNotImplemented    = "Detected for diagnostics; configuration is not implemented"
 	CapUnsupported       = "Unsupported or intentionally not exposed"
 	CapHostSetting       = "Host-level setting; not mouse firmware"
 )
 
 // Capabilities is the feature matrix for this build. The wired 04f3:809e path
 // was verified in this environment against the supplied USBPcap captures and
-// the physical mouse. Other connection paths and the reference 04f3:026x group
-// are explicitly marked as unverified or not implemented.
+// the physical mouse. Other connection paths are explicitly marked as
+// unverified.
 func Capabilities() []Capability {
 	return []Capability{
 		{
@@ -46,12 +45,6 @@ func Capabilities() []Capability {
 			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
 			Status: CapUnverifiedPath,
 			Note:   "No Bluetooth capture or hardware was available. The wired-only IAP memory channel is refused. The input-report-4 status path is assumed; feature report 5 is retained only as a validated fallback.",
-		},
-		{
-			Feature: "Reference 04f3:026e/f/d group", GUI: true,
-			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
-			Status: CapNotImplemented,
-			Note:   "The reference web-driver layout (16 buttons, mode-only lighting, different padding, 0x81-byte config) differs from the captured Windows application. This group is detected for read-only diagnostics, but the write gate stays closed and its settings memory is not read with the 809x layout.",
 		},
 		{
 			Feature: "HID compatibility gate", GUI: true,
@@ -111,7 +104,7 @@ func Capabilities() []Capability {
 			Feature: "Settings memory read (wired only)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedWired,
-			Note:   "The actual config sector was read through the read-only IAP channel and decoded with the 18-button 0x87-byte layout. The hardware round-trips use this read-back. Macro-slot reading was exercised for button 1; the optional lighting-zone patch detection was not exercised. The 026x layout is not implemented.",
+			Note:   "The actual config sector was read through the read-only IAP channel and decoded with the 18-button 0x87-byte layout. The hardware round-trips use this read-back. Macro-slot reading was exercised for button 1; the optional lighting-zone patch detection was not exercised.",
 		},
 		{
 			Feature: "Factory reset (command 15)", GUI: false,

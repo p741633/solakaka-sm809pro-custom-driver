@@ -128,12 +128,11 @@ sudo ./packaging/install-udev.sh
 
 It installs `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, reloads udev and
 triggers hidraw/04f3 USB devices. Explicit USB and HIDRAW rules set
-`MODE="0666"` for the matching nodes. The rule covers all six identities:
+`MODE="0666"` for the matching nodes. The rule covers the three target
+identities:
 
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (the captured/verified 809x group;
-  only wired 809e has been hardware-tested);
-- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group; detected for
-  diagnostics, configuration gate closed because its packet layout differs).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (only wired 809e has been
+  hardware-tested).
 
 See [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the
 permission verification commands.

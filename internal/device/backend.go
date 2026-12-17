@@ -197,10 +197,10 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	}
 	protocolSupported := idOK && id.ProtocolSupported()
 	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the 04f3:809x PID group"
-	if idOK && !protocolSupported {
-		protocolDetail = "the reference 04f3:026x web-driver layout (16 buttons, mode-only lighting) differs from the captured Windows application and is not implemented in this build"
-	} else if !idOK {
+	if !idOK {
 		protocolDetail = "identity is not supported"
+	} else if !protocolSupported {
+		protocolDetail = "the packet layout for this identity is not implemented in this build"
 	}
 	checks = append(checks, Check{
 		Name:   "A packet layout is implemented for this identity",

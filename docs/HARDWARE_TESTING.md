@@ -11,8 +11,8 @@ SOLAKAKA SM809 Pro connected by USB:
 - the user's real profile store and the udev rule installed on the machine
   (the device nodes were `0666` for the vendor interface).
 
-Physical verification of the wireless dongle, Bluetooth and the reference
-`04f3:026x` PID group was **not** available. Their status is documented in
+Physical verification of the wireless dongle and Bluetooth was **not**
+available. Their status is documented in
 [FEATURE_SUPPORT.md](FEATURE_SUPPORT.md).
 
 ## Read-only checks
@@ -127,8 +127,6 @@ mouse:
 6. Persistence after unplug/reconnect and after a host restart.
 7. The 2.4 GHz dongle and Bluetooth modes: status, link, write acknowledgement
    and settings persistence.
-8. The reference 04f3:026x group with the Windows application, if that variant
-   should be supported.
 
 ## Capturing more evidence
 
@@ -140,8 +138,6 @@ Additional USBPcap evidence would settle the open questions:
 - Capture a macro record/upload and assignment to buttons 16, 17 and 18.
 - Capture the factory reset and any onboard-profile or "restore settings"
   operation.
-- Capture an 04f3:026x mouse with the same Windows application and with the
-  vendor web driver, to compare the two packet layouts.
 - Capture a `GET_FEATURE(5)` call, if any Windows tool uses one.
 
 Use the same bus-wide USBPcap method and run `tools/usbpcap_extract.py`; the

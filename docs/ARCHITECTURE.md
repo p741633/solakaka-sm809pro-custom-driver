@@ -82,7 +82,7 @@ Nodes are grouped:
 The stable device ID uses the topology plus VID:PID. The fingerprint additionally
 includes serial/MAC and release so a different mouse at the same USB port does
 not inherit another device's app-side records. `RealBackend.Scan` filters to
-the six supported SM809 Pro identities and attaches read-only USB topology
+the three supported SM809 Pro identities and attaches read-only USB topology
 from `internal/usb`.
 
 ## Compatibility gate
@@ -114,8 +114,8 @@ The gate has two layers.
 `WriteGate` is computed from the cached compatibility and latest filtered
 status:
 
-- `protocol-unsupported` when the verified device belongs to the reference
-  04f3:026x group, whose web-driver packet layout is not implemented;
+- `protocol-unsupported` when the verified device's packet layout is not
+  implemented;
 - `ready` only if verified, the packet layout is implemented and link is true;
 - `device-offline` if link is false;
 - `status-pending` if no valid status is available;

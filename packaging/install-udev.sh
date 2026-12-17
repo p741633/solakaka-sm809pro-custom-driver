@@ -9,8 +9,7 @@ usage() {
 Usage: sudo install-udev.sh
 
 Installs /etc/udev/rules.d/70-solakaka-sm809pro.rules with MODE="0666" rules
-for the USB and HIDRAW nodes of these six identities:
-  04f3:026e, 04f3:026f, 04f3:026d
+for the USB and HIDRAW nodes of these three identities:
   04f3:809e, 04f3:809f, 04f3:809d
 The existing rule file is replaced atomically, so repeated runs do not add
 duplicate rules. UDEV rules are reloaded and USB/HIDRAW devices are triggered.
@@ -97,7 +96,6 @@ fi
 
 cat <<'MSG'
 Installed USB and HIDRAW MODE="0666" rules for SM809 Pro identities:
-  04f3:026e (wired), 04f3:026f (2.4 GHz dongle), 04f3:026d (Bluetooth)
   04f3:809e (wired), 04f3:809f (2.4 GHz dongle), 04f3:809d (Bluetooth)
 
 If the mouse is currently connected and access is still denied, unplug and

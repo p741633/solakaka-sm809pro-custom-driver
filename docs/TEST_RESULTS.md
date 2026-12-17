@@ -174,7 +174,7 @@ The wired `04f3:809e` results are:
 | Firmware macro upload, read-back and erase | Verified for a basic keyboard macro |
 | Read-only config read and 0x87 layout | Verified |
 
-Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the
-reference `04f3:026x` group, the visible LED output, the physical key/media
-output, complex macro events and the wireless persistence paths. See
+Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the visible
+LED output, the physical key/media output, complex macro events and the
+wireless persistence paths. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).
