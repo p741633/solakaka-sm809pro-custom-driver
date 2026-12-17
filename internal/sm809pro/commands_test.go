@@ -62,3 +62,53 @@ func TestProtectedClickedAreLocked(t *testing.T) {
 		t.Fatal("left click assignment accepted")
 	}
 }
+
+func TestLODUsesOnlyTheCapturedPresets(t *testing.T) {
+	if got := SupportedLODValues(); len(got) != 2 || got[0] != 1 || got[1] != 2 {
+		t.Fatalf("supported LOD values = %v, want [1 2]", got)
+	}
+	for mm, want := range map[int]byte{1: 0x01, 2: 0x02} {
+		if !ValidLOD(mm) {
+			t.Errorf("LOD %d mm is rejected", mm)
+		}
+		got, ok := LODValue(mm)
+		if !ok || got != want {
+			t.Errorf("LOD %d mm value = %#x/%v, want %#x", mm, got, ok, want)
+		}
+	}
+	if ValidLOD(3) || ValidLOD(0) || ValidLOD(0x0c) {
+		t.Fatal("an unconfirmed LOD value is accepted")
+	}
+	if EncodeLOD(3, func() byte { return 9 }) != nil {
+		t.Fatal("EncodeLOD produced a packet for an unconfirmed value")
+	}
+	cfg := DefaultProfileConfig(0x11)
+	cfg.Performance.LOD = 3
+	if _, err := BuildGroup(GroupLOD, cfg, 0x11, func() byte { return 9 }); err == nil {
+		t.Fatal("BuildGroup encoded an unconfirmed LOD value")
+	}
+	if err := ValidateLocal(cfg); err == nil {
+		t.Fatal("ValidateLocal accepted an unconfirmed LOD value")
+	}
+}
+
+func TestResetIsKnownButNeverPartOfAProfileWrite(t *testing.T) {
+	if !IsKnownGroup(GroupReset) {
+		t.Fatal("reset group is not known to the transport")
+	}
+	for _, g := range AllGroups {
+		if g == GroupReset {
+			t.Fatal("reset group is part of AllGroups")
+		}
+	}
+	if _, err := NormaliseGroups([]string{GroupReset}); err == nil {
+		t.Fatal("profile group normalisation accepted the destructive reset group")
+	}
+	pkts, err := BuildGroup(GroupReset, DefaultProfileConfig(0x11), 0x11, func() byte { return 0x2a })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pkts) != 1 || string(pkts[0]) != string(EncodeReset(func() byte { return 0x2a })) {
+		t.Fatalf("reset group = % x", pkts)
+	}
+}

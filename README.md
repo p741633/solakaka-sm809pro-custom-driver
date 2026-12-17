@@ -8,8 +8,8 @@ as `solakaka-sm809pro` and uses:
 - embedded HTML/CSS/JavaScript assets served by a token-protected loopback
   HTTP API;
 - a **Go** backend that talks to the mouse through Linux **hidraw**;
-- a protocol reverse-engineered from 70 Windows **USBPcap** captures of the
-  vendor Windows application (67 wired, 3 over the 2.4 GHz receiver) and
+- a protocol reverse-engineered from 72 Windows **USBPcap** captures of the
+  vendor Windows application (67 wired, 5 over the 2.4 GHz receiver) and
   verified on the physical wired mouse;
 - local profiles, firmware macros, safety backups and an app-side write record;
 - KDE/KWin pointer-setting integration, desktop notifications, KDE file
@@ -43,7 +43,7 @@ mouse and read back from its flash:
 - DPI X/Y stage write and read-back;
 - lighting mode 15 and RGB storage;
 - power, wake, lighting-off-while-moving, angle snap, motion sync and ripple;
-- LOD (the reference-only command 5);
+- LOD (command 5, 1 mm and 2 mm; the stored byte was read back);
 - a basic firmware macro upload, slot read-back and erase;
 - the read-only wired IAP config read.
 
@@ -53,24 +53,30 @@ its original configuration. See
 [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
 **Captured through the 2.4 GHz receiver, but not hardware-tested in this
-environment:** `04f3:809f`. Captures 67–69 show the receiver using the same
+environment:** `04f3:809f`. Captures 67–71 show the receiver using the same
 32-byte feature-report-6 command envelope, checksum, sequence and
 `GET_REPORT(6)` acknowledgement as the wired mouse, plus input-report-4 status.
 The receiver was captured applying DPI (command 2, X and Y), polling (command
-4) and lighting (command 6), and its status changed after the writes. Those
-three groups have direct 2.4 GHz capture evidence. Button mapping and macros,
-DPI colours, LOD, power/wake and sensor options use the same shared encoders
-but have no receiver capture or receiver hardware test, so their 2.4 GHz
-behaviour remains **unverified**.
+4), lift-off distance (command 5, 1 mm and 2 mm) and lighting (command 6);
+its status changed after the polling and lighting writes. Those four groups
+have direct 2.4 GHz capture evidence. Button mapping and macros, DPI colours,
+power/wake, sensor options and factory reset use the same shared encoders but
+have no receiver capture or receiver hardware test, so their 2.4 GHz behaviour
+remains **unverified**.
 
-**Not hardware-tested or captured:** Bluetooth (`04f3:809d`), the visible LED
-effect, physical key/media output, complex macro events and wireless
-persistence.
+**Out of scope:** Bluetooth (`04f3:809d`) configuration. The vendor software
+does not support customization over Bluetooth; this application identifies the
+identity but keeps the write gate closed and sends no configuration command
+over Bluetooth.
+
+**Not hardware-tested or captured:** Bluetooth, the visible LED effect,
+physical key/media output, complex macro events, wireless flash persistence
+and the factory-reset command through this application's UI.
 
 Packet encoders are compared byte-for-byte with the Windows captures
 (`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
-`usbpcap/`). The 70 captures contain 97 report-6 writes with valid checksums and
-97 successful acknowledgements: 92 on the wired mouse and 5 on the 2.4 GHz
+`usbpcap/`). The 72 captures contain 99 report-6 writes with valid checksums and
+99 successful acknowledgements: 92 on the wired mouse and 7 on the 2.4 GHz
 receiver. The protocol is documented in
 [docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md) and
 [docs/USBPCAP_ANALYSIS.md](docs/USBPCAP_ANALYSIS.md).
@@ -80,19 +86,21 @@ receiver. The protocol is documented in
 | Connection mode | PID | HID transport | Status |
 |---|---|---|---|
 | Wired USB | `04f3:809e` | USB HID raw | Captured and hardware-verified |
-| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling, lighting and status captured in 67–69; not hardware-tested |
-| Bluetooth | `04f3:809d` | Bluetooth HID raw | Same 809x protocol inferred; not tested |
+| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling, LOD and lighting captured in 67–71; not hardware-tested |
+| Bluetooth | `04f3:809d` | Bluetooth HID raw | Identified only; configuration is out of scope and the write gate stays closed |
 
 The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. All
 HID interfaces of one USB/Bluetooth device are grouped so one physical mouse
 is not listed several times. If several target devices are present, the
-application asks the user to choose instead of guessing.
+application asks the user to choose instead of guessing. Only wired USB and
+the 2.4 GHz receiver can be configured.
 
 ## Features
 
 ### Device management and status
 
-- Automatic tri-mode detection from the HID identity and bus.
+- Automatic detection from the HID identity and bus. Bluetooth is recognized
+  but not configurable.
 - Read-only compatibility gate with a live report descriptor and a live
   status report.
 - The status is read from **input report 4** pushed by the mouse. Feature
@@ -106,6 +114,11 @@ application asks the user to choose instead of guessing.
 - Multiple connected target devices are never auto-configured.
 - Disconnection, reconnection, permission errors, busy interfaces and status
   timeouts are handled and reported.
+- **Restore factory defaults** sends the single captured command 15, requires
+  explicit confirmation, clears the app-side record for that device, refreshes
+  status and leaves local profiles untouched. It is available only while the
+  write gate is open. A wired read can then load the restored configuration
+  into a new local profile.
 
 ### Keys and buttons
 
@@ -153,10 +166,13 @@ application asks the user to choose instead of guessing.
   reference minimums for other sensors.
 - Hardware polling rates are offered only when the status report's max-rate
   field supports them.
-- Lift-off distance (1/2 mm), angle snap, motion sync, ripple control, wake on
+- Lift-off distance (1 mm or 2 mm), angle snap, motion sync, ripple control, wake on
   movement, lighting-off-while-moving and sleep time.
-- LOD is implemented from the reference and was verified on the physical mouse
-  even though the vendor Windows application does not expose it.
+- LOD uses command 5 with the captured 0x01/0x02 value and 0xFF padding.
+  USBPcap 70 and 71 captured the vendor application changing it over the
+  2.4 GHz receiver. No status field reports LOD; on wired USB it is read from
+  flash offset `0x76`. The stored value was hardware-verified on the wired
+  mouse.
 - Mouse movement speed, scroll speed and double-click speed are KDE pointer
   settings on the host, not mouse firmware.
 
@@ -186,7 +202,7 @@ application asks the user to choose instead of guessing.
 - The settings and macro slots are decoded; the optional lighting-zone patch
   signature is checked read-only. A successful read creates a new local
   profile; it does not activate it.
-- The dongle and Bluetooth are refused for memory reads.
+- The dongle is refused for memory reads. Bluetooth is not configurable at all.
 - No firmware update, bootloader entry or IAP write is implemented.
 
 ### Profiles, storage and API
@@ -200,7 +216,8 @@ application asks the user to choose instead of guessing.
 - Atomic JSON store with full-store backups.
 - An app-side journal records acknowledged command groups per device.
   Unchanged groups are skipped; the journal is not a live read or a flash
-  persistence proof.
+  persistence proof. A factory reset clears that device's record because the
+  old signatures no longer describe the mouse.
 - Token-protected loopback API, single-instance lock and structured logs.
 - The production GUI does not display protocol diagnostics or reverse
   engineering notes; those are available through `--diagnostics` and logs.
@@ -215,11 +232,12 @@ application asks the user to choose instead of guessing.
 ## Not exposed
 
 - Firmware flashing, bootloader entry and IAP write/erase operations.
-- Factory reset (protocol command 15).
 - Hardware lighting-zone writes (command 10).
 - Hidden key-debounce command 9.
 - Cursor movement in macros.
 - Onboard-profile switching; this application manages local profiles.
+- Bluetooth configuration. Only wired USB and the 2.4 GHz receiver are
+  supported connection paths.
 
 ## Build and install
 

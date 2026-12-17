@@ -13,8 +13,15 @@ func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 		0x809D: ModeBluetooth,
 	}
 	for _, id := range identities {
-		if id.VID != VendorID || id.Group != "809x" || !id.ProtocolSupported() {
+		if id.VID != VendorID || id.Group != "809x" {
 			t.Errorf("unexpected identity %+v", id)
+		}
+		if id.Mode == ModeBluetooth {
+			if id.ProtocolSupported() {
+				t.Errorf("Bluetooth identity claims a configuration protocol: %+v", id)
+			}
+		} else if !id.ProtocolSupported() {
+			t.Errorf("supported identity has no protocol: %+v", id)
 		}
 		if mode, ok := want[id.PID]; !ok || id.Mode != mode {
 			t.Errorf("identity %04x mode = %q, want %q", id.PID, id.Mode, want[id.PID])
@@ -27,17 +34,18 @@ func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 }
 
 func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
-	if got := VerifiedGroupsForMode(ModeWireless); len(got) != 3 ||
-		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLight {
+	if got := VerifiedGroupsForMode(ModeWireless); len(got) != 4 ||
+		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLOD || got[3] != GroupLight {
 		t.Fatalf("wireless verified groups = %v", got)
 	}
-	for _, group := range []string{GroupKeys, GroupDPIColor, GroupLOD, GroupPower, GroupSensor} {
+	for _, group := range []string{GroupKeys, GroupDPIColor, GroupPower, GroupSensor} {
 		if GroupEvidenceForMode(ModeWireless, group) != "" {
 			t.Errorf("wireless group %s claims evidence", group)
 		}
 	}
 	if GroupEvidenceForMode(ModeWireless, GroupDPI) == "" ||
 		GroupEvidenceForMode(ModeWireless, GroupPoll) == "" ||
+		GroupEvidenceForMode(ModeWireless, GroupLOD) == "" ||
 		GroupEvidenceForMode(ModeWireless, GroupLight) == "" {
 		t.Error("captured wireless group lost its evidence source")
 	}

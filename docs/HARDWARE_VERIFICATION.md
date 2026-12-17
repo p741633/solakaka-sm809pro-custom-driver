@@ -16,10 +16,11 @@ in [HARDWARE_TESTING.md](HARDWARE_TESTING.md). In summary:
 
 The 2.4 GHz dongle (`04f3:809f`) and Bluetooth (`04f3:809d`) were **not**
 available for hardware testing. The dongle's protocol is covered by USBPcap
-67–69 (same feature-6 command/acknowledgement and input-4 status; DPI, polling
-and lighting writes), but no write through it was performed by this
-application and its flash persistence remains unverified. Bluetooth has no
-capture or hardware evidence.
+67–71 (same feature-6 command/acknowledgement and input-4 status; DPI, polling,
+LOD and lighting writes), but no write through it was performed by this
+application and its flash persistence remains unverified. Bluetooth
+configuration is out of scope, has no capture or hardware evidence, and the
+write gate stays closed; it is not part of the hardware verification plan.
 
 ## Before connecting or writing
 
@@ -83,10 +84,10 @@ mouse:
 4. A macro's real key output, repeat modes and a delay event.
 5. Persistence after unplug/reconnect and after a host restart.
 6. The 2.4 GHz dongle: detection, link, status, a write acknowledgement and
-   persistence. Captures 67–69 cover the command path for DPI, polling and
-   lighting but are not a hardware test of this application.
-7. Bluetooth: detection, link, status, a write acknowledgement and
-   persistence.
+   persistence. Captures 67–71 cover the command path for DPI, polling, LOD
+   and lighting but are not a hardware test of this application.
+7. The factory-reset UI action: the command is capture-verified, but the new
+   Device-page flow has not been exercised on hardware.
 
 For each mode, repeat the read-only pass, then apply one small group at a time
 from the GUI. Record the mode, gate, status before/after, the applied group,
@@ -121,6 +122,7 @@ Stop and do not force writes if:
 - the mode changes unexpectedly;
 - the mouse begins behaving unexpectedly.
 
-The application never exposes firmware flashing, bootloader entry, factory
-reset, debounce or lighting-zone writes for this reason. A failed gate is
-evidence to investigate, not an obstacle to bypass.
+The application never exposes firmware flashing, bootloader entry, debounce or
+lighting-zone writes. Factory reset and configuration writes require an open
+write gate and explicit confirmation. A failed gate is evidence to investigate,
+not an obstacle to bypass.

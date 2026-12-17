@@ -56,8 +56,10 @@ application.
 | Window class | `StartupWMClass=Solakaka-sm809pro` |
 
 The KWin API is queried with the selected mouse's current VID:PID (for example
-`04f3:809e` on the wired connection or `04f3:809d` on Bluetooth), not with the old Holtek
-identity. If KWin exposes more than one matching pointer and cannot identify a
+`04f3:809e` on the wired connection or `04f3:809f` through the 2.4 GHz
+receiver), not with the old Holtek identity. Bluetooth is identified but not
+configurable, so it is not a normal pointer-configuration path. If KWin
+exposes more than one matching pointer and cannot identify a
 unique one, the app refuses to guess. If the pointer mode changes, the next
 read uses the new mode's VID:PID.
 
@@ -114,4 +116,6 @@ reports `permission-denied` and the per-node access state.
 - The device gate requires the HID descriptor and live status on every write.
 - Memory reads are read-only, wired-only and use only zero-write-length IAP
   requests.
-- Firmware flashing, bootloader entry and factory reset are not implemented.
+- Firmware flashing and bootloader entry are not implemented. Factory reset
+  is implemented as an explicit, confirmed Device-page action. Bluetooth
+  configuration is out of scope.

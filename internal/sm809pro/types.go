@@ -81,10 +81,12 @@ func IdentityMatchesBus(id Identity, bus uint16) bool {
 
 // ProtocolSupported reports whether this build implements the captured
 // 18-button Windows-application packet layout for the identity's PID group.
-// Only the 809x layout is implemented; an unknown group keeps its write gate
-// closed.
+// Only the wired 809e and the 2.4 GHz 809f receiver are supported. Bluetooth
+// 809d is listed only so the device is identified; the vendor software does
+// not configure the mouse over Bluetooth, no Bluetooth capture exists, and
+// the write gate stays closed for it.
 func (id Identity) ProtocolSupported() bool {
-	return id.Group == "809x"
+	return id.Group == "809x" && id.Mode != ModeBluetooth
 }
 
 // Button is one physical button assignment. For Kind=="macro", Code is
@@ -465,8 +467,8 @@ func validatePerformanceBasic(p PerformanceConfig) error {
 	if _, ok := PollingHzToCode(p.PollingRateHz); !ok {
 		return fmt.Errorf("polling rate %d Hz is not supported by the protocol", p.PollingRateHz)
 	}
-	if p.LOD != 1 && p.LOD != 2 {
-		return errors.New("lift-off distance must be 1 or 2 mm")
+	if !ValidLOD(p.LOD) {
+		return fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding; supported values are %v", p.LOD, SupportedLODValues())
 	}
 	if p.SleepMinutes < 1 || p.SleepMinutes > 20 {
 		return errors.New("sleep time must be 1..20 minutes")

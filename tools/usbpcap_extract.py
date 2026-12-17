@@ -13,9 +13,12 @@ contain bus traffic from several unrelated devices. This script:
   tests can prove the receiver has no separate initialization or handshake,
 * verifies the report-6 checksum and writes a reproducible JSON fixture.
 
-Captures 00-66 contain the wired mouse. Captures 67-69 contain the 2.4 GHz
+Captures 00-66 contain the wired mouse. Captures 67-71 contain the 2.4 GHz
 receiver, whose descriptor is 04f3:809f but whose vendor interface uses the
 same feature-report-6 envelope and input-report-4 status as the wired mouse.
+Captures 70-71 are the vendor application's LOD 2mm<->1mm changes; their
+command-5 payload is one value byte with 0xFF padding, and the checksum at
+wire offset 4 must not be mistaken for a second payload byte.
 The extractor records the identity and the captured USB descriptors so the
 tests can check that the wireless target really is the 809f receiver.
 

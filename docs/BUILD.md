@@ -132,8 +132,8 @@ triggers hidraw/04f3 USB devices. Explicit USB and HIDRAW rules set
 identities:
 
 - `04f3:809e`, `04f3:809f`, `04f3:809d` (wired 809e has been hardware-tested;
-  2.4 GHz 809f is covered by USBPcap 67–69 but not hardware-tested; Bluetooth
-  809d has no capture or hardware test).
+  2.4 GHz 809f is covered by USBPcap 67–71 but not hardware-tested; Bluetooth
+  809d is identified only, has no capture, and is not configurable).
 
 See [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the
 permission verification commands.

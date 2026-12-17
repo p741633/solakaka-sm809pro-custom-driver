@@ -325,11 +325,18 @@ func TestModeSwitchReselectsTheNewSingleConnection(t *testing.T) {
 }
 
 func TestProtocolVariantGateKeepsUnimplementedLayoutsReadOnly(t *testing.T) {
-	for _, pid := range []uint16{0x809E, 0x809F, 0x809D} {
+	for _, pid := range []uint16{0x809E, 0x809F} {
 		id, ok := sm809pro.LookupIdentity(sm809pro.VendorID, pid)
 		if !ok || !id.ProtocolSupported() {
 			t.Fatalf("identity %04x = %+v, supported=%v", pid, id, id.ProtocolSupported())
 		}
+	}
+	bt, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x809D)
+	if !ok {
+		t.Fatal("Bluetooth identity is not listed for identification")
+	}
+	if bt.ProtocolSupported() {
+		t.Fatalf("Bluetooth identity claims configuration support: %+v", bt)
 	}
 	st := sm809pro.Status{Valid: true, Link: true}
 	gate, detail := writeGate(Compatibility{
@@ -354,14 +361,16 @@ func TestModeCapabilitiesExposeTheWirelessEvidenceBoundary(t *testing.T) {
 	if !ok {
 		t.Fatal("mode capability matrix has no wireless entry")
 	}
-	if len(wireless.VerifiedGroups) != 3 ||
+	if len(wireless.VerifiedGroups) != 4 ||
 		wireless.VerifiedGroups[0] != sm809pro.GroupDPI ||
 		wireless.VerifiedGroups[1] != sm809pro.GroupPoll ||
-		wireless.VerifiedGroups[2] != sm809pro.GroupLight {
+		wireless.VerifiedGroups[2] != sm809pro.GroupLOD ||
+		wireless.VerifiedGroups[3] != sm809pro.GroupLight {
 		t.Fatalf("wireless verified groups = %v", wireless.VerifiedGroups)
 	}
 	for _, unverified := range wireless.UnverifiedGroups {
-		if unverified == sm809pro.GroupDPI || unverified == sm809pro.GroupPoll || unverified == sm809pro.GroupLight {
+		if unverified == sm809pro.GroupDPI || unverified == sm809pro.GroupPoll ||
+			unverified == sm809pro.GroupLOD || unverified == sm809pro.GroupLight {
 			t.Fatalf("captured wireless group %s listed as unverified", unverified)
 		}
 	}
@@ -375,6 +384,9 @@ func TestModeCapabilitiesExposeTheWirelessEvidenceBoundary(t *testing.T) {
 	bluetooth := byMode[string(sm809pro.ModeBluetooth)]
 	if len(bluetooth.VerifiedGroups) != 0 {
 		t.Fatalf("Bluetooth claims verified groups: %v", bluetooth.VerifiedGroups)
+	}
+	if bluetooth.KeyMapping || bluetooth.DPI || bluetooth.PollingRate || bluetooth.Lighting || bluetooth.Macros {
+		t.Fatalf("Bluetooth claims configuration capabilities: %+v", bluetooth)
 	}
 	if wireless.MemoryRead {
 		t.Fatal("wireless mode claims the wired memory-read channel")

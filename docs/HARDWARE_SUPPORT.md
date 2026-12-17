@@ -5,8 +5,8 @@
 | Connection | PID | Linux bus | Mode | Status |
 |---|---|---|---|---|
 | USB cable | `04f3:809e` | `0x0003` USB | Wired USB | Captured and hardware-verified |
-| 2.4 GHz dongle | `04f3:809f` | `0x0003` USB | 2.4 GHz Wireless | Captured in 67–69 (DPI, polling, lighting, status); same 809x layout; no hardware test |
-| Bluetooth | `04f3:809d` | `0x0005` Bluetooth | Bluetooth | Same 809x protocol inferred; no capture/hardware test |
+| 2.4 GHz dongle | `04f3:809f` | `0x0003` USB | 2.4 GHz Wireless | Captured in 67–71 (DPI, polling, LOD, lighting, status); same 809x layout; no hardware test |
+| Bluetooth | `04f3:809d` | `0x0005` Bluetooth | Bluetooth | Identified only; configuration is out of scope, write gate closed, no capture |
 
 All HID interfaces of one USB or Bluetooth device are grouped into one UI
 entry by the hidden HID grouping logic.
@@ -18,7 +18,7 @@ entry by the hidden HID grouping logic.
 | **Verified on hardware** | Exercised on the physical wired `04f3:809e` in this environment and read back. |
 | **Stored, effect not observed** | The firmware stored the value and the flash read-back matched; the physical effect (for example the visible LED colour) was not observed by software. |
 | **Windows capture** | The exact packet and sequence appear in the supplied USBPcap files. |
-| **Windows capture (receiver)** | The exact packet appears in captures 67–69 through the 04f3:809f receiver. |
+| **Windows capture (receiver)** | The exact packet appears in captures 67–71 through the 04f3:809f receiver. |
 | **Reference only** | Documented by the SM809-Control/web-driver reference, not present in the supplied Windows captures. |
 | **Unsupported / not exposed** | No UI or API path exists, or the operation is intentionally absent. |
 
@@ -29,18 +29,18 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 
 | Feature | Wired USB | 2.4 GHz Wireless | Bluetooth |
 |---|---|---|---|
-| Buttons, DPI, polling, lighting, power | Yes (after live gate) | DPI, polling and lighting captured; keys, DPI colours, power and sensor share the path but have no receiver capture or hardware test | Same code path; not captured/tested |
-| Battery / link status | Yes, input report 4 | Yes, same input report 4 layout captured in 67–69 (battery 100%, charge 0 on USB power) | Same path; feature 5 only as validated fallback |
+| Buttons, DPI, polling, LOD, lighting, power | Yes (after live gate) | DPI, polling, LOD and lighting captured; keys, DPI colours, power, sensor and reset share the path but have no receiver capture or hardware test | Out of scope; no configuration path |
+| Battery / link status | Yes, input report 4 | Yes, same input report 4 layout captured in 67–71 (battery 100%, charge 0 on USB power) | Identification only; no configuration supported |
 | Settings-memory read | Yes, read-only IAP, 0x87 config | No — the dongle would answer `0xBF` itself | No — IAP is wired-only |
 | Firmware flashing | Never | Never | Never |
 | Lighting zones | Not exposed | Not exposed | Not exposed |
-| Factory reset (cmd 15) | Not exposed | Not exposed | Not exposed |
+| Factory reset (cmd 15) | Exposed on the Device page behind confirmation | Shared encoder; no receiver capture or hardware test | Not available |
 
 ## Feature status
 
 | Feature | Implementation | Status |
 |---|---|---|
-| Detection of the 809x identities | Grouped hidraw enumeration by USB device/Bluetooth identity | Wired 809e verified; 809f detected as `2.4 GHz Wireless` from the captures; 809d not tested |
+| Detection of the 809x identities | Grouped hidraw enumeration by USB device/Bluetooth identity | Wired 809e verified; 809f detected as `2.4 GHz Wireless` from the captures; 809d identified but not configurable |
 | Compatibility gate | Vendor page, input 4, feature 6, live descriptor, live input-report-4 status | Verified on the wired mouse |
 | Buttons (18) | Two 9-action packets, captured order and defaults | Byte-exact against all 17 captures; button-1 hardware round-trip passed |
 | Keyboard, media and mouse actions | Reference action catalog | Implemented; physical output of individual actions not tested |
@@ -50,13 +50,14 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 | DPI stages | Sensor table and live sensor type | Hardware round-trip passed; PAW3311 minimum 100 DPI verified |
 | DPI colours | Eight RGB values | Hardware round-trip stored/restored |
 | Polling rate | Captured codes and max-rate policy | Hardware round-trip passed |
-| Lift-off distance, power, sensor options | Commands 5, 7, 8 | Hardware round-trips passed; LOD is reference-only |
+| Lift-off distance | Command 5, 1/2 mm | Wired hardware round-trip and flash read-back passed; receiver captures 70/71 byte-exact |
+| Power, sensor options | Commands 7, 8 | Hardware round-trips passed |
 | Lighting | Modes 0–7 and 15, RGB, opaque brightness/speed/direction | Mode/colour storage verified; visible effect not observed |
 | Battery / charging / link | Input report 4, settle and smoothing | Verified; feature report 5 is not status on this firmware. Receiver captures use the same status layout |
 | Multiple-device handling | No automatic selection | Unit tested |
 | Settings memory read | Read-only wired IAP, double-read comparison, 0x87 config | Verified on hardware |
 | Debounce command 9, zones command 10 | Reference only | Not exposed |
-| Factory reset command 15 | Captured | Not exposed |
+| Factory reset command 15 | Captured; Device page sends one standalone packet and clears the app-side record | Implemented; UI flow not hardware-tested |
 | Firmware flash / bootloader | IAP write path | Never implemented |
 | KDE/KWin pointer settings | Host D-Bus/KConfig integration | Platform tests use a fake KWin; not re-tested on a physical KDE session |
 | Local profiles | Application store | Schema-1 migration tested; switching never writes the mouse |
@@ -77,8 +78,12 @@ evidence. Neither is a substitute for observing the physical LED or key output.
   maximum-rate code supports them.
 - **DPI values outside the sensor limits**: the DPI editor uses the live
   sensor table and minimum. It does not hard-code a PAW3311 for other sensors.
-- **Memory read over dongle/Bluetooth**: the dongle answers the IAP channel
-  itself and Bluetooth does not carry it.
+- **Memory read over dongle**: the dongle answers the IAP channel itself.
+  Bluetooth is not a supported configuration path at all.
+- **Bluetooth configuration**: the vendor software does not support mouse
+  customization over Bluetooth, no Bluetooth capture exists, and this
+  application identifies the 809d identity only to explain the closed write
+  gate.
 - **Firmware version**: no firmware-version request is known. The diagnostics
   show the USB device release instead; the production GUI does not display
   protocol details.
@@ -108,8 +113,9 @@ Install it with:
 sudo ./packaging/install-udev.sh
 ```
 
-Then unplug/reconnect the mouse. For Bluetooth, disconnect and reconnect the
-pairing. The **Device** page shows the udev status and access state. The GUI
+Then unplug/reconnect the mouse. The **Device** page shows the udev status and
+access state. Bluetooth is not a configuration path, so no Bluetooth
+reconnection procedure is needed for configuring the mouse. The GUI
 refuses to run as root. To verify permissions directly, see
 [INSTALLATION.md](INSTALLATION.md#verify-device-permissions).
 
@@ -118,11 +124,10 @@ refuses to run as root. To verify permissions directly, see
 See [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).
 The main open questions are:
 
-- Do keys, macros, DPI colours, LOD, power and sensor commands work through the
-  809f receiver? The envelope and package layout match, but no receiver capture
-  or receiver hardware test covers them.
-- Does the 809d Bluetooth firmware use the same report sizes, status source,
-  acknowledgement and packet layout?
+- Do keys, macros, DPI colours, power, sensor and reset commands work through
+  the 809f receiver? The envelope and package layout match, but no receiver
+  capture or receiver hardware test covers them. LOD is capture-verified on
+  the receiver but still lacks a receiver flash read-back.
 - Does the Windows application change lighting brightness/speed or direction
   for any control not exercised in the supplied captures?
 - How are macros assigned to buttons 17 and 18, if at all?

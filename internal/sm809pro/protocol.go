@@ -65,6 +65,56 @@ const (
 	cmdReportID = CommandReportID
 )
 
+// Lift-off distance presets confirmed by the Windows USBPcap captures.
+//
+// Command 5 has the same four-byte prefix as the web-driver reference
+// ({cmd, seq, sub=1, millimetres}) and the reference's 0xFF padding:
+//
+//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 70, 2 mm -> 1 mm
+//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 71, 1 mm -> 2 mm
+//
+// The checksum byte is inserted at wire index 4 (after sub) and includes the
+// 0xFF padding, so the captured checksums 0x0c and 0x0e are easy to mistake
+// for a second payload byte. They are not payload. Only 1 mm and 2 mm appear
+// in the captures; no other value is accepted.
+var lodPresets = []struct {
+	mm    int
+	value byte
+}{
+	{mm: 1, value: 0x01},
+	{mm: 2, value: 0x02},
+}
+
+// SupportedLODValues returns the lift-off distances with captured encodings,
+// in ascending order. The result is a copy.
+func SupportedLODValues() []int {
+	out := make([]int, 0, len(lodPresets))
+	for _, p := range lodPresets {
+		out = append(out, p.mm)
+	}
+	return out
+}
+
+// ValidLOD reports whether mm has a captured command-5 encoding.
+func ValidLOD(mm int) bool {
+	for _, p := range lodPresets {
+		if p.mm == mm {
+			return true
+		}
+	}
+	return false
+}
+
+// LODValue returns the captured command-5 value byte for one preset.
+func LODValue(mm int) (byte, bool) {
+	for _, p := range lodPresets {
+		if p.mm == mm {
+			return p.value, true
+		}
+	}
+	return 0, false
+}
+
 // KeyCode is the three-byte action assigned to one physical button.
 type KeyCode [3]byte
 
@@ -231,9 +281,15 @@ func EncodePollRate(code int, seq func() byte) []byte {
 	return SetChecksum(pad([]byte{cmdPollRate, seq(), 1, byte(code)}, 30, 0))
 }
 
-// EncodeLOD encodes the lift-off distance in millimetres (1 or 2).
+// EncodeLOD encodes the lift-off distance in millimetres. Only 1 mm and 2 mm
+// have captured encodings; an unsupported value returns nil. Callers validate
+// the value first (BuildGroup, ValidateLocal and the API).
 func EncodeLOD(mm int, seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdLOD, seq(), 1, byte(mm)}, 30, 0xFF))
+	value, ok := LODValue(mm)
+	if !ok {
+		return nil
+	}
+	return SetChecksum(pad([]byte{cmdLOD, seq(), 1, value}, 30, 0xFF))
 }
 
 // EncodePower encodes sleep and illumination-on-movement settings.

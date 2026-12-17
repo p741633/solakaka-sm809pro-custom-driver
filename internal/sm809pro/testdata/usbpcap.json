@@ -7,7 +7,7 @@
    "809f": "wireless24"
   }
  },
- "captureCount": 70,
+ "captureCount": 72,
  "captures": [
   {
    "file": "00-charging-status.pcapng",
@@ -2553,6 +2553,62 @@
     },
     {
      "frame": 65,
+     "data": "0401010164000100011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "70-mouse-lod-height-2mm-to-1mm.pcapng",
+   "targetAddress": 4,
+   "targetPID": "809f",
+   "targetMode": "wireless24",
+   "targetDeviceDescriptor": "1201100100000040f3049f80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 1623,
+     "wire": "060519010c01ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 1626,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [
+    {
+     "frame": 1627,
+     "data": "0401010164000100011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "71-mouse-lod-height-1mm-to-2mm.pcapng",
+   "targetAddress": 4,
+   "targetPID": "809f",
+   "targetMode": "wireless24",
+   "targetDeviceDescriptor": "1201100100000040f3049f80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 771,
+     "wire": "06051a010e02ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 774,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [
+    {
+     "frame": 775,
      "data": "0401010164000100011100010000000000000000000000000000000000000000"
     }
    ],

@@ -56,12 +56,12 @@ func cmp(t *testing.T, name string, got, want [][]byte) {
 	}
 }
 
-// The macro commands and LOD are not present in the supplied Windows
-// captures. They remain covered by the web-driver reference fixtures. The
-// reference's keys/DPI/lighting/power/sensor fixtures describe a different
-// packet layout (16 buttons, 0xFF padding, mode-only lighting) and are not
-// asserted for the SM809 Pro; usbpcap_test.go compares those encoders byte for
-// byte with the Windows captures.
+// The macro commands are not present in the supplied Windows captures. They
+// remain covered by the web-driver reference fixtures. The reference's
+// keys/DPI/lighting/power/sensor/LOD fixtures describe a different packet
+// layout (16 buttons, 0xFF padding, mode-only lighting and a 4-byte command
+// 5); they are not asserted for the SM809 Pro. usbpcap_test.go compares those
+// encoders byte for byte with the Windows captures.
 func TestMacroAndUncapturedReferenceCommands(t *testing.T) {
 	ref := loadRef(t)
 	s := &seqGen{v: 1}
@@ -96,8 +96,6 @@ func TestMacroAndUncapturedReferenceCommands(t *testing.T) {
 
 	rate := refPackets(t, ref, "rate")
 	cmp(t, "rate", [][]byte{EncodePollRate(4, func() byte { return rate[0][1] })}, rate)
-	lod := refPackets(t, ref, "lod")
-	cmp(t, "lod", [][]byte{EncodeLOD(1, func() byte { return lod[0][1] })}, lod)
 }
 
 func TestMacroButtonCode(t *testing.T) {

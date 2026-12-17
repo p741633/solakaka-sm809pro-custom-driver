@@ -55,8 +55,8 @@ Usage:
 
 Targets:
   wired USB       04f3:809e (captured and hardware-verified)
-  2.4 GHz dongle  04f3:809f (captured in USBPcap 67-69 for DPI/polling/lighting; not hardware-tested)
-  Bluetooth       04f3:809d (same 809x protocol inferred; not hardware-tested)
+  2.4 GHz dongle  04f3:809f (captured in USBPcap 67-71 for DPI/polling/LOD/lighting; not hardware-tested)
+  Bluetooth       04f3:809d (identified only; configuration is out of scope)
 
 The application runs as a normal desktop user. Install the bundled udev rule
 once to allow access to the hidraw configuration nodes; never run it as root.

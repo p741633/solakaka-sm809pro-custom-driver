@@ -1,8 +1,8 @@
 # SOLAKAKA SM809 Pro — captured USB/HID protocol
 
 This document describes the protocol implemented by `internal/sm809pro` and
-exercised through Linux `hidraw`. It is based on the 70 Windows USBPcap files
-in `usbpcap/` (67 wired, 3 through the 2.4 GHz receiver), the live HID report
+exercised through Linux `hidraw`. It is based on the 72 Windows USBPcap files
+in `usbpcap/` (67 wired, 5 through the 2.4 GHz receiver), the live HID report
 descriptors read from the physical wired mouse, and reversible hardware
 read-back tests. It is not the same packet layout as the web-driver reference
 described in the SM809-Control project; see
@@ -20,7 +20,7 @@ Every claim below has one of these confidence levels:
 
 The wired target in captures `00`–`66` is `04f3:809e` (Elan Microelectronics),
 product string `SM809Pro`, `bcdDevice` `0x0109`. The 2.4 GHz receiver files
-`67`–`69` target `04f3:809f`.
+`67`–`71` target `04f3:809f`.
 
 | Property | Value |
 |---|---|
@@ -71,15 +71,18 @@ captured packet format:
 
 | Aspect | Wired `04f3:809e` | Receiver `04f3:809f` |
 |---|---|---|
-| Feature report 6 / input report 4 | Captured and hardware-verified | Captured in 67–69 |
+| Feature report 6 / input report 4 | Captured and hardware-verified | Captured in 67–71 |
 | DPI (command 2), polling (4), lighting (6) | Captured and hardware-verified | Captured through the receiver |
-| Keys (1), DPI colours (3), LOD (5), power (7), sensor (8), macros (16/17) | Captured/hardware-verified | Shared encoder; no receiver capture or receiver hardware test |
+| LOD (command 5) | Hardware-verified encoder on the wired mouse; no wired capture | Captured through the receiver (70, 71); not hardware-tested on the receiver |
+| Keys (1), DPI colours (3), power (7), sensor (8), reset (15), macros (16/17) | Captured/hardware-verified | Shared encoder; no receiver capture or receiver hardware test |
 | IAP memory read (`0xBF`) | Wired only | Refused by the application; the dongle would answer the channel itself |
 
-The three receiver writes were DPI X/Y at 1400 DPI in stage 2 and a lighting
-refresh (capture 67), polling 500 → 1000 Hz (capture 68), and lighting mode 1
-with the stored aqua colour (capture 69). The receiver's status changed after
-the polling and lighting writes.
+The receiver writes were DPI X/Y at 1400 DPI in stage 2 and a lighting refresh
+(capture 67), polling 500 → 1000 Hz (capture 68), lighting mode 1 with the
+stored aqua colour (capture 69), and LOD 2 mm → 1 mm and 1 mm → 2 mm
+(captures 70 and 71). Each is one SET_REPORT(6) followed by the standard
+acknowledgement. The receiver's status changed after the polling and lighting
+writes; LOD is not carried in the status report.
 
 ## 2. HID report descriptors (interface 1)
 
@@ -182,10 +185,10 @@ persistence needs to be proven.
 
 ## 5. Commands present in the Windows captures
 
-The captures contain 97 report-6 writes: command 1 (34 packets), 2 (20), 3 (4),
-4 (5), 6 (14), 7 (11), 8 (7) and 15 (2). The receiver contributes commands 2
-(2 packets), 4 (1) and 6 (2); commands 1, 3, 7, 8 and 15 appear only on the
-wired mouse. Commands 5, 9, 10, 16 and 17 do not appear.
+The captures contain 99 report-6 writes: command 1 (34 packets), 2 (20), 3 (4),
+4 (5), 5 (2), 6 (14), 7 (11), 8 (7) and 15 (2). The receiver contributes
+commands 2 (2 packets), 4 (1), 5 (2) and 6 (2); commands 1, 3, 7, 8 and 15
+appear only on the wired mouse. Commands 9, 10, 16 and 17 do not appear.
 
 | Cmd | Name | `sub` | Body (after byte 4) | Padding | Captured |
 |---|---|---|---|---|---|
@@ -193,13 +196,13 @@ wired mouse. Commands 5, 9, 10, 16 and 17 do not appear.
 | 2 | DPI | 2 (X), 18 (Y) | `current, mask, 8×(lo,hi)` | `00` | Yes |
 | 3 | DPI indicator colours | 1 | `8×(R,G,B)` | `00` | Yes |
 | 4 | Polling rate | 1 | `code` | `00` | Yes |
-| 5 | Lift-off distance | 1 | `lod` | `FF` (reference encoder) | No; hardware-tested |
+| 5 | Lift-off distance | 1 | `lod` (1 or 2) | `FF` | Yes, receiver 70/71; hardware-tested on wired |
 | 6 | Lighting | 1 | `scheme, mode, brightnessSpeed, direction, R, G, B` | `00` | Yes |
 | 7 | Power / wake | 1 | `sleepMin, wake, lightOffWhileMoving` | `00` | Yes |
 | 8 | Sensor options | 1 | `angleSnap, motionSync, ripple` | `00` | Yes |
 | 9 | Debounce (hidden) | 1 | `debounce` | `FF` reference | No; not exposed |
 | 10 | Lighting zones (patched firmware) | 1 | `zones` | `FF` reference | No; not exposed |
-| 15 | Factory reset | 1 | `0xFF` | `00` | Yes; not exposed |
+| 15 | Factory reset | 1 | `0xFF` | `00` | Yes; exposed on the Device page |
 | 16 | Macro data | 1 | `(packet<<4)|count, 1+len, slot, data` | `00` | No; hardware-tested basic |
 | 17 | Erase macro area | 1 | `0xFF` | `00` | No; hardware-tested |
 
@@ -298,11 +301,30 @@ The factory status reports maximum polling code 1 (1000 Hz). Example
 
 ### 5.5 Command 5 — lift-off distance
 
-Not present in the Windows captures. The reference web driver documents
-command 5 with a one-byte body (1 or 2 mm). The production encoder keeps the
-reference `FF` padding. The command was sent to the physical wired mouse and
-the LOD byte in flash changed from 2 to 1 and back, so the firmware accepts it
-and stores it.
+```text
+body: 1 or 2 (millimetres), then 0xFF padding
+```
+
+USBPcap 70 and 71 captured the vendor application changing LOD through the
+2.4 GHz receiver: 2 mm → 1 mm and 1 mm → 2 mm. Only 1 mm and 2 mm are
+confirmed, and the application accepts no other value. The packet is a single
+command-5 write; no initialization, commit or additional feature report is
+sent. The `GET_REPORT(6)` acknowledgement is the usual `06 01` response.
+
+```text
+06 05 19 01 0c 01 ff ff ... ff   # capture 70: 1 mm, sequence 0x19
+06 05 1a 01 0e 02 ff ff ... ff   # capture 71: 2 mm, sequence 0x1a
+```
+
+The checksum is at report offset 4, after `sub=1`, and covers the ID, command,
+sequence, sub, value and `FF` padding. The `0c`/`0e` bytes are checksums, not a
+second payload byte. The captured body is identical in layout to the
+web-driver reference, so the production encoder is unchanged:
+`EncodeLOD` in `internal/sm809pro/protocol.go`. No status field carries LOD.
+On wired USB the value is read from flash offset `0x76` through the read-only
+IAP path. The 2.4 GHz capture does not include a flash read, so persistence
+after the wireless write is not directly observed; the wired hardware
+round-trip of the same encoder changed that flash byte 2 → 1 → 2.
 
 ### 5.6 Command 6 — lighting
 
@@ -388,12 +410,26 @@ body: 0xFF, zero padding
 ```
 
 Captured twice (`01-restore-default`, `66-restore-default`). The command is
-implemented in the encoder and covered by the capture fixture, but the
-production UI deliberately does not expose a factory reset.
+implemented in the encoder and covered by the capture fixture. The production
+Device page exposes it behind an explicit confirmation, a closed write-gate
+check and a local backup. No additional initialization command follows it.
+The input-report-4 status after the acknowledgement shows active DPI stage 1
+(zero-based), polling code 2 (500 Hz) and lighting mode 2. The captures do not
+read the full flash, so the restored button, DPI-value, colour, power, sensor
+and macro contents are inferred from the factory flash dump rather than
+observed after the reset.
 
 ```text
 06 0f 01 01 16 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ...
 ```
+
+The application calls this through the standalone `GroupReset` command group.
+It is not part of `AllGroups`, so "write entire profile" can never include it.
+After an attempted reset the app clears its per-device journal record, because
+previously acknowledged signatures no longer describe the mouse. Local
+profiles are not changed. The implementation is
+`internal/sm809pro/protocol.go` (`EncodeReset`), `internal/app/reset.go` and
+the Device page in `web/app.js`.
 
 ### 5.10 Commands 16 and 17 — firmware macros
 
@@ -502,12 +538,13 @@ The report arrives about every five seconds and on change. A measurement on
 the physical mouse after opening the input node showed reports at about 0.95 s,
 5.94 s, 10.94 s and 15.94 s. A status read therefore waits up to seven seconds.
 
-The ten receiver status records in captures 67–69 use the same layout. On USB
-power they report link 1, battery 100%, charge 0, sensor `0x11`, maximum
+The twelve receiver status records in captures 67–71 use the same layout. On
+USB power they report link 1, battery 100%, charge 0, sensor `0x11`, maximum
 polling code 1, and the same DPI-level and lighting fields. Capture 68 changes
 the polling field from code 2 (500 Hz) to code 1 (1000 Hz) after command 4;
-capture 69 changes the lighting field to mode 1 after command 6. This is the
-same input-report-4 record the compatibility gate validates.
+capture 69 changes the lighting field to mode 1 after command 6. Captures 70
+and 71 carry that same polling/lighting state. This is the same input-report-4
+record the compatibility gate validates.
 
 The battery value is smoothed exactly as in the reference: the first 15
 seconds after a link comes up are suppressed, a drop of a step is held for
@@ -545,7 +582,9 @@ The read request body is:
 The application never sends a non-zero write length or command. The response
 echoes the first seven payload bytes and returns the requested data from byte
 8. The dongle answers the channel itself, so memory reads are refused on the
-wireless modes; Bluetooth has no such channel.
+wireless modes. Bluetooth is not a supported configuration mode at all; the
+application identifies the 809d identity but closes the write gate instead of
+sending configuration commands.
 
 ### Configuration sector 0x7C000
 
@@ -597,7 +636,8 @@ field was varied by the supplied captures. Command 10 was not exercised.
 
 Read-back confirmed each writable field: polling at `0x75`, the 18 buttons at
 `0x05–0x3A`, DPI X/Y, DPI colours, sensor options `0x77–0x79`, sleep `0x7A`,
-lighting `0x7F–0x84`, wake `0x85` and light-off `0x86`.
+lighting `0x7F–0x84`, LOD at `0x76`, wake `0x85` and light-off `0x86`. The LOD
+read-back used the same encoder that USBPcap 70/71 confirm on the receiver.
 
 ### Macro slots
 
@@ -613,8 +653,9 @@ is a macro. The rest of the macro region is not interpreted.
   directly after ordinary USB enumeration.
 - The Windows application writes only the feature being changed:
   DPI → two command-2 packets; DPI colours → one command-3; polling → one
-  command-4; lighting → one command-6; power → one command-7; sensor → one
-  command-8; a button change → the two command-1 packets; reset → command 15.
+  command-4; LOD → one command-5; lighting → one command-6; power → one
+  command-7; sensor → one command-8; a button change → the two command-1
+  packets; reset → command 15.
 - The two packets of commands 1 and 2 must be sent in one group with
   consecutive sequence numbers. The order within the group is fixed by the
   application (keys: first half then second; DPI: X then Y).
@@ -635,6 +676,10 @@ is a macro. The rest of the macro region is not interpreted.
 - On a failed group the application does not record success. The failed
   group's device state is reported as unknown. The user-facing UI says that
   the mouse did not confirm all settings and does not claim persistence.
+- A factory reset is one standalone command-15 packet. It is not part of the
+  profile write-all path. Because the mouse's configuration changes wholesale,
+  the application clears that device's app-side record after the attempt and
+  never presents old signatures as matching. Local profiles are not touched.
 
 ## 11. Profiles
 
@@ -662,10 +707,11 @@ unlimited local profiles, and the `Apply to mouse` action is explicit.
 | Config buttons | 16 | 18 |
 | Config lighting | mode / bright / dir | RGB / mode / bright / dir |
 | Macro support | reference | captured nowhere; basic upload verified on hardware |
-| 2.4 GHz receiver | not described | 04f3:809f, same report-6/status layout; commands 2, 4, 6 captured |
+| 2.4 GHz receiver | not described | 04f3:809f, same report-6/status layout; commands 2, 4, 5 and 6 captured |
 
 The old `internal/sm809pro/testdata/ref.json` fixtures are retained for the
-macro and LOD encoders that the Windows captures do not exercise. The current
+macro encoders that the Windows captures do not exercise; the LOD fixture is
+now superseded by USBPcap 70/71. The current
 capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 `usbpcap/` file.
 
@@ -675,7 +721,7 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 
 - Report-6 envelope, checksum, rolling sequence and GET_REPORT(6)
   acknowledgement.
-- Commands 1, 2, 3, 4, 6, 7, 8 and 15 at the packet level.
+- Commands 1, 2, 3, 4, 5, 6, 7, 8 and 15 at the packet level.
 - 18-button layout and all 17 captured button reassignments.
 - Input-report-4 status field offsets and mode 15.
 - Lighting mode/colour storage; polling, DPI, button, power, sensor and LOD
@@ -683,7 +729,8 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 - Read-only IAP configuration read and the 0x87-byte layout.
 - Basic firmware macro upload, read-back and erase.
 - 04f3:809f receiver: same feature-6 command/acknowledgement and input-report-4
-  status layout as the wired mouse; DPI, polling and lighting writes captured.
+  status layout as the wired mouse; DPI, polling, LOD and lighting writes
+  captured.
 
 **Strongly inferred**
 
@@ -691,36 +738,33 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 - The lighting brightness/speed and direction bytes mean what the reference
   calls "brightness/speed" and "direction"; no capture varies them, so they
   are preserved but not exposed.
-- The remaining shared groups (keys, macros, DPI colours, LOD, power and
-  sensor) behave the same through the 809f receiver.
-- The 809d Bluetooth identity uses the same report and packet layout as 809e.
+- The remaining shared groups (keys, macros, DPI colours, power, sensor and
+  reset) behave the same through the 809f receiver.
 - The macro slot mapping and button-16 slot 12.
 - Feature report 5 content is a firmware string; its exact meaning is unknown.
 
 **Reference-only**
 
-- Commands 5, 9, 10 and macro commands 16/17 were not in the Windows captures
-  (5, 16 and 17 were tested on hardware; 9 and 10 are not exposed).
+- Commands 9, 10 and macro commands 16/17 were not in the Windows captures
+  (16 and 17 were tested on hardware; 9 and 10 are not exposed).
 - Higher polling-rate codes 17/18/20 and sensors other than the PAW3311 come
   from the reference/web-driver table.
 
 **Not supported**
 
 - Firmware flashing, bootloader entry, IAP writes or erases.
-- Factory reset (command 15) through the UI.
 - Lighting zones, key debounce through the UI, cursor movement in macros.
 - Host-side macro execution.
+- Bluetooth configuration. The vendor software does not support customization
+  over Bluetooth and no Bluetooth traffic exists in the captures.
 
 ## 14. Questions that need more captures
 
-1. Behaviour of the 04f3:809d Bluetooth firmware: status source, link byte,
-   report sizes, whether writes return the same acknowledgement and whether
-   the IAP channel is present.
-2. Receiver writes of keys, macros, DPI colours, LOD, power and sensor
+1. Receiver writes of keys, macros, DPI colours, power, sensor and reset
    commands, and whether the receiver's IAP channel is present (the application
    refuses it regardless).
-3. Lighting brightness/speed and direction: which Windows controls change
+2. Lighting brightness/speed and direction: which Windows controls change
    bytes 2 and 3 of command 6, and what are the valid ranges?
-4. Which Windows operation assigns a macro to buttons 17/18 (if any)?
-5. The reference-only debounce (command 9) and zones (command 10) values on
+3. Which Windows operation assigns a macro to buttons 17/18 (if any)?
+4. The reference-only debounce (command 9) and zones (command 10) values on
    this firmware.

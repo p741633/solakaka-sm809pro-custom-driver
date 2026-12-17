@@ -135,6 +135,7 @@ func (s *Server) allView() AllView {
 		PerformanceDefaults: sm809pro.DefaultPerformanceConfig(sensorID),
 		LightingDefaults:    sm809pro.DefaultLightingConfig(),
 		PollingRates:        state.SupportedPolling,
+		LODValues:           sm809pro.SupportedLODValues(),
 		LightingModes:       sm809pro.LightingModeList(),
 		KeyboardUsages:      sm809pro.KeyboardUsages(),
 		GroupLabels:         sm809pro.GroupLabels,

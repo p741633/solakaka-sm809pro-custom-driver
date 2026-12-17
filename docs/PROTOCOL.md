@@ -2,12 +2,12 @@
 
 The protocol implemented for the physical SM809 Pro (`04f3:809e` wired and
 `04f3:809f` over the 2.4 GHz receiver) is documented in
-[USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the 70 Windows
-USBPcap files in `usbpcap/` (67 wired, 3 receiver), the live report
+[USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the 72 Windows
+USBPcap files in `usbpcap/` (67 wired, 5 receiver), the live report
 descriptors and hardware read-back. Packet offsets, checksums, commands, the
 status report and the 18-button flash layout are all there. The receiver uses
 the same captured report-6 and input-report-4 layout; its capture evidence
-covers DPI, polling and lighting.
+covers DPI, polling, lift-off distance and lighting.
 
 This file is kept as the entry point for the older reference notes that the
 Windows captures do not cover. It no longer describes the production packet
@@ -32,8 +32,9 @@ captures show a different layout for the physical SM809 Pro:
 | Config | 0x81, 16 buttons, no lighting colour | 0x87, 18 buttons, lighting RGB |
 
 The production encoders follow the Windows captures. The old fixtures in
-`internal/sm809pro/testdata/ref.json` are retained only for the macro and LOD
-encoders that the Windows captures do not exercise; the capture regression
+`internal/sm809pro/testdata/ref.json` are retained only for the macro encoders
+that the Windows captures do not exercise (the LOD fixture predates USBPcap
+70/71 and the capture fixture is authoritative); the capture regression
 tests are in `internal/sm809pro/usbpcap_test.go`.
 
 ## Reference-only commands
@@ -43,14 +44,17 @@ the supplied Windows captures:
 
 | Cmd | Layout | Status in this build |
 |---|---|---|
-| 5 | `[5, seq, 1, lod]` | Encoded with reference `FF` padding; verified on the physical wired mouse and stored in flash |
 | 9 | `[9, seq, 1, debounce]` | Not exposed |
 | 10 | `[10, seq, 1, zones]` | Not exposed; stock firmware ignores it |
 | 16 | Macro data upload | Implemented; basic upload/read-back/erase verified on hardware |
 | 17 | Macro area erase | Implemented; verified on hardware |
 
-Command 15 (factory reset) is present in the Windows captures
-(`[15, seq, 1, 0xFF]`, zero padding) but is deliberately not exposed.
+Command 5 (lift-off distance) is no longer reference-only: USBPcap 70 and 71
+capture the vendor application sending `[5, seq, 1, lod]` (1 or 2, `FF`
+padding) through the 2.4 GHz receiver. The production encoder already matched
+that layout and was verified on the physical wired mouse. Command 15 (factory
+reset) is present in the Windows captures (`[15, seq, 1, 0xFF]`, zero padding)
+and is exposed on the Device page behind explicit confirmation.
 
 ### Macro event encoding
 
@@ -85,7 +89,9 @@ macro slot and erased on the physical mouse. See
 The wired 04f3:809e protocol is verified against the 67 wired captures
 (byte-for-byte encoder comparisons, checksum and acknowledgement checks) and
 against the physical mouse with seven opt-in hardware round-trip tests. The
-04f3:809f receiver is verified against its three captures for the shared
-feature-6 envelope, acknowledgement, status and the DPI/polling/lighting
-writes; it has not been hardware-tested. The remaining hardware questions are in
+04f3:809f receiver is verified against its five captures for the shared
+feature-6 envelope, acknowledgement, status and the DPI/polling/LOD/lighting
+writes; it has not been hardware-tested. Bluetooth configuration is out of
+scope and the application keeps its write gate closed. The remaining hardware
+questions are in
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

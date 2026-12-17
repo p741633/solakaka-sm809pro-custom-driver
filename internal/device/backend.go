@@ -196,11 +196,15 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 		add("HID transport bus matches the PID's connection mode", false, "identity is not in the supported list")
 	}
 	protocolSupported := idOK && id.ProtocolSupported()
-	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the 04f3:809x PID group; the 04f3:809f receiver uses the same feature-6 command and input-4 status layout"
+	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the wired 04f3:809e and the 04f3:809f 2.4 GHz receiver; Bluetooth 04f3:809d is not a supported configuration path"
 	if !idOK {
 		protocolDetail = "identity is not supported"
 	} else if !protocolSupported {
-		protocolDetail = "the packet layout for this identity is not implemented in this build"
+		if id.Mode == sm809pro.ModeBluetooth {
+			protocolDetail = "configuration over Bluetooth is out of scope: the vendor software does not support it and no Bluetooth capture exists; only wired USB and the 2.4 GHz receiver can be configured"
+		} else {
+			protocolDetail = "the packet layout for this identity is not implemented in this build"
+		}
 	}
 	checks = append(checks, Check{
 		Name:   "A packet layout is implemented for this identity",
@@ -482,12 +486,8 @@ func (b RealBackend) ReadStatus(ctx context.Context, d RawDevice) (sm809pro.Stat
 // acknowledgement.
 func (b RealBackend) ApplyGroups(ctx context.Context, d RawDevice, groups []CommandGroup) ApplyResult {
 	log := b.logger()
-	known := map[string]bool{}
-	for _, k := range sm809pro.AllGroups {
-		known[k] = true
-	}
 	for _, g := range groups {
-		if !known[g.Key] {
+		if !sm809pro.IsKnownGroup(g.Key) {
 			return ApplyResult{Err: fmt.Errorf("unknown command group %q", g.Key)}
 		}
 		for _, p := range g.Packets {

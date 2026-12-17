@@ -88,13 +88,9 @@ func (m *MockBackend) ApplyGroups(ctx context.Context, d RawDevice, groups []Com
 	if err := ctx.Err(); err != nil {
 		return ApplyResult{Err: err}
 	}
-	known := map[string]bool{}
-	for _, k := range sm809pro.AllGroups {
-		known[k] = true
-	}
 	var completed []string
 	for _, g := range groups {
-		if !known[g.Key] {
+		if !sm809pro.IsKnownGroup(g.Key) {
 			return ApplyResult{CompletedGroups: completed, FailedGroup: g.Key, Err: errors.New("unknown command group")}
 		}
 		m.mu.Lock()

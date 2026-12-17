@@ -63,11 +63,11 @@ Protocol knowledge belongs in `internal/sm809pro`. Keep it pure: no GTK, no
 HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
 `GroupSignature` path and tests against the Windows capture fixtures in
 `testdata/usbpcap.json`. The separate `testdata/ref.json` fixtures describe the
-web-driver reference and are retained only for macro/LOD commands that the
-Windows captures do not contain.
+web-driver reference and are retained only for macro commands that the
+Windows captures do not contain; captures 70/71 supersede the LOD fixture.
 
 The 2.4 GHz receiver (`04f3:809f`) shares the feature-report-6 command and
-input-report-4 status layout. Captures 67–69 are part of the same fixture and
+input-report-4 status layout. Captures 67–71 are part of the same fixture and
 are identified by their `targetPID`/`targetMode` fields. When a connection
 mode gains or loses direct evidence, update `internal/sm809pro/evidence.go`;
 the mode capability matrix and the apply warning use that evidence boundary

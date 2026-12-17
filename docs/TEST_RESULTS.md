@@ -38,21 +38,21 @@ Result: exit code 0 for every package.
 
 The protocol suite now includes:
 
-- `TestUSBPcapFixtureIntegrity` — 70 captures (67 wired, 3 receiver), 97
+- `TestUSBPcapFixtureIntegrity` — 72 captures (67 wired, 5 receiver), 99
   report-6 SET requests, all checksums match the production checksum
-  function, all 97 acknowledgement reads are `06 01…`, all 157
+  function, all 99 acknowledgement reads are `06 01…`, all 159
   input-report-4 records parse, and the command list contains
-  1/2/3/4/6/7/8/15 but not 5/9/10/16/17. Each capture also records the
+  1/2/3/4/5/6/7/8/15 but not 9/10/16/17. Each capture also records the
   target device descriptor, configuration descriptor and connection mode.
 - `TestWirelessCapturesIdentifyTheReceiver` — checks `04f3:809f`, the wireless
   mode, the USB bus, the same two-interface configuration descriptor as the
   wired mouse and that the wireless mode refuses the wired IAP read.
 - `TestWirelessEncodersMatchCapturedCommands` — byte-for-byte comparisons for
   receiver DPI X/Y (capture 67), the lighting refresh (67), polling (68) and
-  lighting mode 1 (69).
+  lighting mode 1 (69), plus LOD 1 mm (70) and 2 mm (71).
 - `TestWirelessCaptureEvidenceScope` and
   `TestWirelessStatusReportsConfirmAppliedChanges` — the receiver captures
-  contain only commands 2, 4 and 6, their acknowledgements are `06 01…`, the
+  contain only commands 2, 4, 5 and 6, their acknowledgements are `06 01…`, the
   status layout matches the wired one and the polling/lighting status fields
   change after the writes.
 - `TestEncodersMatchCapturedCommands` — byte-for-byte comparisons for reset,
@@ -66,7 +66,7 @@ The protocol suite now includes:
   schema-1 16-button profile with lighting mode 9 becomes an 18-button profile
   with mode 15/green, preserving existing buttons.
 - `TestMacroAndUncapturedReferenceCommands` — keeps the reference fixtures for
-  the macro and LOD encoders that the Windows captures do not exercise.
+  the macro encoders that the Windows captures do not exercise.
 - `web` tests — the embedded UI has markers for buttons 1..18 and does not
   expose protocol diagnostics or reverse-engineering notes.
 
@@ -183,12 +183,14 @@ The wired `04f3:809e` results are:
 | DPI X/Y stage write and read-back | Verified |
 | Power, wake, lighting-off-while-moving | Verified (stored/read back) |
 | Angle snap, motion sync, ripple | Verified (stored/read back) |
-| Lift-off distance | Verified (stored/read back) |
+| Lift-off distance | Verified on wired hardware (stored/read back); receiver write captured in 70/71 |
 | Firmware macro upload, read-back and erase | Verified for a basic keyboard macro |
 | Read-only config read and 0x87 layout | Verified |
 
 Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the visible
 LED output, the physical key/media output, complex macro events and the
 wireless persistence paths. The receiver's command protocol is covered by
-USBPcap 67–69, but no receiver write was performed by this application. See
+USBPcap 67–71, but no receiver write was performed by this application. The
+factory-reset UI flow is covered by capture and mock/serve tests, not hardware.
+Bluetooth configuration is out of scope. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

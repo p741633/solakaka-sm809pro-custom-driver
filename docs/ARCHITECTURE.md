@@ -160,26 +160,32 @@ transport is used; the old application's USBFS helper was removed.
 - `iap.go` — read-only IAP request/response handling;
 - `sender.go` — the feature-report-6 send/acknowledge/retry loop;
 - `evidence.go` — per-mode evidence boundary: wired groups are hardware
-  verified, the 2.4 GHz receiver has USBPcap evidence for DPI, polling and
-  lighting, and the remaining shared groups are reported as unverified;
+  verified, the 2.4 GHz receiver has USBPcap evidence for DPI, polling, LOD
+  and lighting, and the remaining shared groups are reported as unverified;
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
 
 The capture regression tests use
 `internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file,
-now 67 wired and 3 receiver captures) and compare the production encoders byte
+now 67 wired and 5 receiver captures) and compare the production encoders byte
 for byte, including the 32-byte macro encoder buffers that the transport
 truncates to 31 payload bytes. The receiver captures also confirm the target
 identity, the two-interface configuration descriptor, the feature-6
 acknowledgement and the input-report-4 status changes. The old
-`testdata/ref.json` reference fixtures are retained only for the macro and LOD
-encoders that the Windows captures do not exercise.
+`testdata/ref.json` reference fixtures are retained only for the macro
+encoders that the Windows captures do not exercise; captures 70/71 supersede
+the LOD fixture.
 
 The 2.4 GHz receiver (04f3:809f) uses the same wire format and therefore the
 same transport, encoder and sender path. It has no separate initialization
 packet in the captures. The differences are capability-level: the IAP read
 channel is wired-only, and command groups without receiver captures are marked
 unverified in the capability matrix and in the apply result.
+
+Bluetooth (04f3:809d) is identified so the UI can show the device, but it is
+not a configuration path. The vendor software does not support mouse
+customization over Bluetooth, no Bluetooth capture exists, and the write gate
+is kept closed. No Bluetooth-specific encoder or transport is implemented.
 
 ## Device manager
 
@@ -239,6 +245,25 @@ A group signature is the SHA-256 of the actual wire payloads with sequence
 numbers zeroed. It identifies the configuration being diffed, not the sequence
 metadata.
 
+## Factory reset flow
+
+`device/factory-reset` is a standalone, explicit action:
+
+1. require `acknowledge: true` and an open write gate;
+2. back up local profiles and the app-side journal;
+3. reserve one sequence and build `GroupReset` (command 15 only, never part of
+   `AllGroups` or "write entire profile");
+4. send the one packet and require its acknowledgement;
+5. clear the device's journal record, because no previous signature describes
+   the reset mouse anymore;
+6. refresh the status and return a result that states local profiles were not
+   changed.
+
+A failed attempt also clears the record, since the mouse may or may not have
+applied the reset. The Device page exposes the action behind a confirmation and
+says that a wired read can load the restored configuration into a new local
+profile.
+
 ## Profiles, store, journal and sequences
 
 `internal/store`:
@@ -258,7 +283,8 @@ the current operational sequence rather than rolling it back.
 (`firmware-acknowledged`, `read-from-mouse`, `mock-transfer-simulated`). It is
 app-side evidence only. The state API and diagnostics expose the comparison;
 it is not a live read. The production Device page does not show the raw
-journal table.
+journal table. `Journal.Clear` removes one device's record after a factory
+reset.
 
 ## Read-only memory flow
 
@@ -276,8 +302,8 @@ journal table.
 7. records the read group signatures as `read-from-mouse`;
 8. does not activate the profile.
 
-Turning the dongle or Bluetooth channel into an IAP read is deliberately
-blocked.
+Turning the dongle channel into an IAP read is deliberately blocked. Bluetooth
+is not configurable at all.
 
 ## UI
 

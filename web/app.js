@@ -511,6 +511,14 @@ function showApplyFailure(e) {
     box => box.querySelector('[data-r=close]').onclick = closeModal);
 }
 
+function showResetFailure(e) {
+  modal(`<h2>Factory reset not confirmed</h2>
+    <p class="modal-text">${esc(e && e.message ? e.message : friendlyError(e))}</p>
+    <div class="alert warn">The mouse may or may not have restored its factory defaults. The application already cleared its per-device record. Reconnect the mouse and verify it before applying settings again.</div>
+    <div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
+    box => box.querySelector('[data-r=close]').onclick = closeModal);
+}
+
 async function applyPage() {
   if (!S || busyNow()) return;
   if (tab === 'device') return;
@@ -967,7 +975,7 @@ function openSettingsModal() {
       <h3>About</h3>
       <p><b>SOLAKAKA SM809 Pro Control</b> <span class="muted">version ${esc(S.version || '')}</span></p>
       <p class="hint">Native Linux front end. Configuration changes are explicit and confirmed by the mouse; the application never runs as root and does not take over other USB devices.</p>
-      <p class="hint">Wired USB, 2.4 GHz wireless and Bluetooth connection modes are supported.</p>
+      <p class="hint">Configuration is supported over wired USB and the 2.4 GHz receiver. Bluetooth is not configurable: the vendor software does not customize the mouse over Bluetooth.</p>
     </div>
     <div class="foot"><button type="button" data-r="close" class="primary">Close</button></div>`,
     box => {
@@ -1577,12 +1585,12 @@ function pollingHTML() {
 function sensorSettingsHTML() {
   const p = draft && draft.performance ? draft.performance : null;
   if (!p) return '';
+  const lodValues = (S && Array.isArray(S.lodValues) && S.lodValues.length) ? S.lodValues : [1, 2];
   return `<section class="panel">
     <div class="panel-head"><div><h2>Sensor &amp; power</h2><p class="hint">These settings are stored on the mouse.</p></div></div>
     <div class="form-row">
       <label class="field"><span>Lift-off distance</span><select id="lod">
-        <option value="1" ${Number(p.lod) === 1 ? 'selected' : ''}>1 mm</option>
-        <option value="2" ${Number(p.lod) === 2 ? 'selected' : ''}>2 mm</option>
+        ${lodValues.map(mm => `<option value="${Number(mm)}" ${Number(p.lod) === Number(mm) ? 'selected' : ''}>${Number(mm)} mm</option>`).join('')}
       </select></label>
       <label class="field"><span>Sleep after</span><span class="input-row"><input type="number" id="sleepMin" min="1" max="20" value="${Number(p.sleepMinutes) || 20}"><span class="unit">minutes</span></span></label>
     </div>
@@ -1896,7 +1904,7 @@ function viewDevice(v) {
   if (!dev) { v.innerHTML = '<div class="panel empty-state">Device state is not available.</div>'; return; }
   if (!dev.present) {
     v.innerHTML = `<div class="stack">
-      <div class="panel empty-state"><h2>No SM809 Pro detected</h2><p>Connect the mouse with the USB cable, use the 2.4 GHz dongle, or pair Bluetooth. The application scans for supported mice.</p><div class="row-actions" style="justify-content:center"><button type="button" id="devRefresh">Refresh devices</button></div></div>
+      <div class="panel empty-state"><h2>No SM809 Pro detected</h2><p>Connect the mouse with the USB cable or the 2.4 GHz dongle. The application scans for supported mice; Bluetooth configuration is not supported.</p><div class="row-actions" style="justify-content:center"><button type="button" id="devRefresh">Refresh devices</button></div></div>
       ${S.state.udev && !S.state.udev.installed ? `<div class="alert warn">${esc(S.state.udev.advice || '')}</div>` : ''}
     </div>`;
     const b = v.querySelector('#devRefresh'); if (b) b.onclick = refreshDevices;
@@ -1952,6 +1960,12 @@ function viewDevice(v) {
         <p class="hint">A local backup is made before the transfer. The app reports the mouse's confirmation.</p>
       </section>
     </div>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Restore mouse factory defaults</h2><p class="hint">Send the single factory-reset command captured from the vendor application.</p></div></div>
+      <div class="alert warn">This erases the configuration stored on the mouse and restores its factory defaults. Local profiles in this application are not changed. The mouse must be connected through wired USB or the 2.4 GHz receiver and the write gate must be open.</div>
+      <div class="row-actions" style="margin-top:12px"><button type="button" id="devFactoryReset" class="danger" ${gateUsable() ? '' : 'disabled'}>Restore factory defaults…</button></div>
+      <p class="hint">After the reset the application clears its per-device sync record and refreshes the status. On wired USB, use Read settings from mouse to load the restored configuration.</p>
+    </section>
   </div>`;
   bindDevicePage(v);
 }
@@ -1976,6 +1990,7 @@ function bindDevicePage(v) {
   bind('devVerify', verifyDevice);
   bind('devReadMemory', readMemory);
   bind('devWriteAll', writeFullProfile);
+  bind('devFactoryReset', factoryResetDevice);
 }
 
 async function refreshDevices() {
@@ -2036,6 +2051,38 @@ async function writeFullProfile() {
     'Write all settings', true);
   if (!ok) return;
   await applyProfileGroups(['all'], { force: true });
+}
+
+async function factoryResetDevice() {
+  if (busyNow()) return;
+  if (!gateUsable()) { showTab('device'); return; }
+  const sel = deviceView() && deviceView().selected;
+  const label = sel ? `${sel.modeLabel || 'current connection'}` : 'the connected mouse';
+  const ok = await confirmBox('Restore mouse factory defaults',
+    `Send the factory-reset command to the mouse over ${esc(label)}? This restores the mouse's stored DPI, polling, lighting, button, sensor and other settings to their factory values. Local profiles in this application are not changed.`,
+    'Restore defaults', true);
+  if (!ok) return;
+  busy = true; renderPagebar();
+  try {
+    const res = await api('device/factory-reset', { acknowledge: true });
+    busy = false;
+    await reloadAll(false);
+    modal(`<h2>Factory reset sent</h2>
+      <p class="modal-text">${esc(res.message || 'The mouse acknowledged the factory-reset command.')}</p>
+      ${res.localProfilesKept ? '<p class="hint">Your local profiles were not changed.</p>' : ''}
+      <div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
+      box => box.querySelector('[data-r=close]').onclick = closeModal);
+  } catch (e) {
+    busy = false;
+    await reloadAll(false).catch(() => {});
+    if (e.code === 'write-partial' || e.code === 'not-acknowledged' || e.code === 'write-not-sent' || e.code === 'device-disconnected') {
+      showResetFailure(e);
+    } else {
+      toast(friendlyError(e), true);
+    }
+  } finally {
+    if (busy) { busy = false; renderPagebar(); }
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -28,7 +28,7 @@ LED colour) was not observed by software.
 | DPI stages, X/Y, active stage | Windows capture | Yes | PAW3311 minimum 100 DPI verified |
 | DPI indicator colours | Windows capture | Yes | Full 8-colour palette |
 | Polling rate | Windows capture | Yes | 125/250/500/1000 captured |
-| Lift-off distance | Reference | Yes | Command 5 works and stores; vendor Windows app does not expose it |
+| Lift-off distance | Windows capture (receiver) + hardware (wired) | Yes (wired) | Command 5 values 1/2 confirmed by USBPcap 70/71; receiver write not hardware-tested |
 | Sleep, wake, lighting off while moving | Windows capture | Yes | 1–20 minutes |
 | Angle snap, motion sync, ripple | Windows capture | Yes | |
 | Lighting modes 0–7, mode 15 | Windows capture | Yes (stored) | Visible effect not observed by software |
@@ -38,7 +38,8 @@ LED colour) was not observed by software.
 | Local profiles and switching | Host | n/a | The mouse stores one configuration |
 | Status, battery, charging, link | Windows capture | Yes | Input report 4 |
 | Read-only settings memory | Hardware | Yes | Wired only; 0x87 config, 18 buttons |
-| Default factory reset (cmd 15) | Windows capture | Not exposed | Not in the production UI |
+| Factory reset (cmd 15) | Windows capture | Not hardware-tested through this UI | Single captured command; Device page clears the app-side record |
+| Bluetooth configuration | Out of scope | No | Vendor software has no Bluetooth customization; identity is identified but write gate stays closed |
 | Debounce (cmd 9), lighting zones (cmd 10) | Reference | Not exposed | |
 | Firmware flashing / IAP writes | Reference | Not implemented | The app never writes flash |
 | KDE pointer speed, scroll, double-click | Host | n/a | Not stored on the mouse |
@@ -89,9 +90,12 @@ LED colour) was not observed by software.
 - **Lighting off while moving:** command 7, factory value on.
 - **Angle snap, motion sync, ripple control:** command 8; the three captured
   toggles match.
-- **Lift-off distance:** 1/2 mm via command 5 from the reference. Not in the
-  Windows captures, but the command works on the physical mouse and the flash
-  byte was read back.
+- **Lift-off distance:** 1 or 2 mm via command 5. USBPcap 70 and 71 captured
+  the vendor application sending `01` for 1 mm and `02` for 2 mm through the
+  2.4 GHz receiver. The encoder is unchanged from the reference layout and
+  was verified on the physical wired mouse, where flash offset `0x76` changed
+  and was read back. The receiver write is capture-verified only. No status
+  field carries LOD.
 - **Key response time/debounce:** command 9 is documented by the reference and
   is not exposed. The app cannot verify safe debounce values on this firmware.
 - **Mouse movement speed, scroll speed, double-click speed:** these are KDE
@@ -169,11 +173,12 @@ LED colour) was not observed by software.
   retained. Missing or transient readings are shown as an unavailable value,
   not as a real percentage.
 - **Connection modes:** wired 809e is hardware-verified. The 2.4 GHz 809f
-  receiver is captured in USBPcap 67–69: it uses the same feature-report-6
-  command/acknowledgement and input-report-4 status layout, and DPI, polling
-  and lighting writes were observed through it. Other shared groups have no
-  receiver capture or hardware test. Bluetooth 809d has no capture or hardware
-  evidence. Memory read is wired-only.
+  receiver is captured in USBPcap 67–71: it uses the same feature-report-6
+  command/acknowledgement and input-report-4 status layout, and DPI, polling,
+  LOD and lighting writes were observed through it. Other shared groups have
+  no receiver capture or hardware test. Bluetooth 809d is identified only and
+  is not configurable; the vendor software does not support Bluetooth
+  customization. Memory read is wired-only.
 
 ## 2.4 GHz receiver
 
@@ -186,10 +191,12 @@ LED colour) was not observed by software.
   endpoint `0x82`. No receiver-specific initialization, handshake or commit
   command appears in the captures.
 - **Captured writes:** DPI command 2 X and Y (capture 67), polling command 4
-  (capture 68), and lighting command 6 twice (captures 67 and 69). The status
-  record reflects the new polling code and lighting mode.
+  (capture 68), lighting command 6 twice (captures 67 and 69), and LOD command
+  5 for 1 mm and 2 mm (captures 70 and 71). The status record reflects the new
+  polling code and lighting mode; LOD is not reported in status.
 - **Shared but unverified on the receiver:** button mapping and macros, DPI
-  colours, LOD, power/wake and sensor options use the same verified encoders
+  colours, power/wake, sensor options and factory reset use the same verified
+  encoders
   and command envelope. The application reports these as lacking direct
   receiver evidence in the apply result.
 - **Not available:** the wired IAP settings read (`0xBF`) remains refused.
@@ -209,18 +216,18 @@ LED colour) was not observed by software.
 ## Not exposed
 
 - Firmware flashing, bootloader entry, IAP write/erase.
-- Factory reset (command 15) from the UI.
 - Hidden debounce (command 9) and lighting zones (command 10).
 - Cursor movement in macros.
 - Onboard-profile switching (the mouse has one active configuration).
 - Host-side macro execution.
+- Bluetooth configuration. Only wired USB and the 2.4 GHz receiver are
+  supported connection paths.
 
 ## Remaining verification and captures
 
-- 2.4 GHz receiver: keys, macros, DPI colours, LOD, power and sensor writes,
-  hardware link behaviour, and whether the IAP channel appears.
-- Bluetooth: status source, report sizes, link behaviour, acknowledgement, and
-  whether the IAP channel appears.
+- 2.4 GHz receiver: keys, macros, DPI colours, power, sensor and reset writes,
+  hardware link behaviour, whether the IAP channel appears, and whether the
+  captured LOD write persists in flash.
 - Visual LED effect for each lighting mode and colour.
 - Physical output of reassigned keys/media actions and a button-17/18 action.
 - Complex macro events, repeat modes, a delay event and the button-16 slot.

@@ -12,7 +12,8 @@
 #
 # Rules are limited to these exact VID/PID pairs; no vendor-wide rule is
 # installed. After installing or changing this file, reload udev and
-# unplug/reconnect the mouse (for Bluetooth, reconnect the pairing).
+# unplug/reconnect the mouse. Bluetooth (809d) is identified only; the
+# application does not configure the mouse over Bluetooth.
 #
 # USB devices
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809e", MODE="0666"

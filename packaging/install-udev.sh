@@ -99,8 +99,8 @@ Installed USB and HIDRAW MODE="0666" rules for SM809 Pro identities:
   04f3:809e (wired), 04f3:809f (2.4 GHz dongle), 04f3:809d (Bluetooth)
 
 If the mouse is currently connected and access is still denied, unplug and
-reconnect it so the rules are applied to its device nodes. For Bluetooth,
-disconnect and reconnect the pairing.
+reconnect it so the rules are applied to its device nodes. Bluetooth is
+identified only; configuration over Bluetooth is not supported.
 
 Verify the permissions of the connected nodes (BBB/DDD and X depend on the
 device):

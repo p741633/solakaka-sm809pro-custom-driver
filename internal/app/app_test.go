@@ -364,6 +364,14 @@ func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
 	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
 		t.Fatalf("captured wireless lighting group reported unverified: %v", got)
 	}
+	// Lift-off distance is also captured on the receiver (USBPcap 70/71).
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"lod"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless LOD apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("captured wireless LOD group reported unverified: %v", got)
+	}
 
 	// Button mapping is implemented through the shared encoder but has no
 	// receiver capture. The acknowledgement must carry that narrower claim.
@@ -378,8 +386,8 @@ func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
 	if !strings.Contains(res.Message, "shared 809x path") {
 		t.Fatalf("wireless apply message does not narrow the claim: %q", res.Message)
 	}
-	if stub.applyCalls != 2 {
-		t.Fatalf("wireless backend apply calls = %d, want 2", stub.applyCalls)
+	if stub.applyCalls != 3 {
+		t.Fatalf("wireless backend apply calls = %d, want 3", stub.applyCalls)
 	}
 
 	// The wired identity has direct hardware evidence for the same group.
@@ -413,6 +421,71 @@ func TestCapabilitiesSeparateWirelessCaptureFromHardwareVerification(t *testing.
 	if shared.ProtocolIdentified || !shared.Implemented || shared.HardwareVerified ||
 		shared.Status != CapUnverifiedPath {
 		t.Fatalf("shared-group capability = %+v", shared)
+	}
+	lod := find("Lift-off distance (LOD)")
+	if !lod.ProtocolIdentified || !lod.Implemented || !lod.HardwareVerified ||
+		lod.Status != CapVerifiedStored {
+		t.Fatalf("LOD capability = %+v", lod)
+	}
+	reset := find("Factory reset (command 15)")
+	if !reset.ProtocolIdentified || !reset.Implemented || !reset.GUI || reset.HardwareVerified {
+		t.Fatalf("factory-reset capability = %+v", reset)
+	}
+	bt := find("Bluetooth 04f3:809d (not configurable)")
+	if bt.Implemented || bt.HardwareVerified || bt.Status != CapUnsupported {
+		t.Fatalf("Bluetooth capability = %+v", bt)
+	}
+}
+
+func TestFactoryResetRequiresAcknowledgementAndClearsOnlyDeviceRecord(t *testing.T) {
+	env := newMockEnv(t)
+	id := activeID(env)
+
+	rec := env.post("device/factory-reset", map[string]any{"acknowledge": false})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unacknowledged reset status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[errorResponse](t, rec); got.Code != "not-acknowledged" {
+		t.Fatalf("reset error code = %q", got.Code)
+	}
+	if len(env.mock.Writes()) != 0 {
+		t.Fatal("unacknowledged reset reached the backend")
+	}
+
+	// Build an app-side record, then reset. The local profile must survive
+	// while the per-device record is cleared.
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("pre-reset apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	fp := env.manager.SelectedFingerprint()
+	if _, ok := env.journal.Lookup(fp); !ok {
+		t.Fatal("precondition: no journal record after apply")
+	}
+	beforeProfiles := len(env.st.Snapshot().Profiles)
+	rec = env.post("device/factory-reset", map[string]any{"acknowledge": true})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reset status = %d: %s", rec.Code, rec.Body.String())
+	}
+	res := decode[FactoryResetResult](t, rec)
+	if res.Feature != "factory-reset" || res.State != OpMock || !res.Mock || !res.JournalCleared ||
+		!res.LocalProfilesKept || !res.StatusRefreshed || res.Status == nil {
+		t.Fatalf("reset result = %+v", res)
+	}
+	if _, ok := env.journal.Lookup(fp); ok {
+		t.Fatal("factory reset left a stale app-side record")
+	}
+	if got := len(env.st.Snapshot().Profiles); got != beforeProfiles {
+		t.Fatalf("local profiles changed by device reset: %d -> %d", beforeProfiles, got)
+	}
+	writes := env.mock.Writes()
+	if len(writes) != 2 || writes[0].Group != sm809pro.GroupKeys ||
+		writes[1].Group != sm809pro.GroupReset || writes[1].Packets != 1 {
+		t.Fatalf("backend writes = %+v", writes)
+	}
+	state := decode[StateView](t, env.get("state"))
+	if state.Sync.HasRecord {
+		t.Fatalf("sync still reports a record after reset: %+v", state.Sync)
 	}
 }
 

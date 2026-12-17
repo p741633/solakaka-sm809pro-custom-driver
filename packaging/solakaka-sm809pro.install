@@ -16,8 +16,8 @@ connected before installation, unplug and reconnect it, or run:
   sudo udevadm trigger --subsystem-match=hidraw
   sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 
-For Bluetooth, disconnect and reconnect the mouse pairing after installing the
-rule. Run the GUI as your normal desktop user, never with sudo.
+Bluetooth is identified only; configuration over Bluetooth is not supported.
+Run the GUI as your normal desktop user, never with sudo.
 MSG
 }
 

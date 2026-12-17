@@ -12,9 +12,9 @@ go vet ./...
 ### Protocol package — `internal/sm809pro`
 
 - Capture regression tests (`usbpcap_test.go`) generated from every file in
-  `usbpcap/`: 70 captures (67 wired, 3 through the 2.4 GHz receiver), 97
+  `usbpcap/`: 72 captures (67 wired, 5 through the 2.4 GHz receiver), 99
   report-6 SET requests, checksum validation, acknowledgement validation and
-  all 157 status reports. The fixture also records each captured device and
+  all 159 status reports. The fixture also records each captured device and
   configuration descriptor so the tests can check that the receiver identity is
   `04f3:809f` with the same two-interface layout, and records any other HID
   class/vendor control request on the target. There are none in any capture,
@@ -22,18 +22,21 @@ go vet ./...
 - Byte-for-byte encoder comparisons against the captures for reset, DPI X/Y
   (including the 100-DPI minimum), DPI colours, polling, lighting, power,
   sensor options and all 17 button captures (both 18-button packets).
-- Byte-for-byte comparisons with captures 67–69 for the receiver's DPI X/Y,
-  polling and lighting writes, plus its `GET_REPORT(6)` acknowledgements,
+- Byte-for-byte comparisons with captures 67–71 for the receiver's DPI X/Y,
+  polling, LOD (1 mm and 2 mm) and lighting writes, plus its `GET_REPORT(6)`
+  acknowledgements,
   input-report-4 status changes, target identity and configuration descriptor.
   The test also records that the receiver captures do not contain commands 1,
-  3, 5, 7, 8, 15, 16 or 17.
+  3, 7, 8, 15, 16 or 17. The LOD test specifically confirms that the checksum
+  at report offset 4 is not mistaken for a second payload byte.
 - Evidence-boundary tests: wired groups are all verified; the receiver lists
-  exactly DPI, polling and lighting as capture-verified and keeps the other
+  exactly DPI, polling, LOD and lighting as capture-verified and keeps the other
   shared groups unverified; Bluetooth lists no verified groups.
 - The real flash dump is decoded and checked for the 18-button layout, DPI,
   lighting, power, sensor, button and macro fields.
-- The old reference fixtures are still asserted for the macro and LOD
-  encoders that the Windows captures do not exercise.
+- The old reference fixtures are still asserted for the macro encoders that
+  the Windows captures do not exercise; the LOD fixture is superseded by
+  captures 70/71.
 - HID report-descriptor parsing: vendor collection detection, Push/Pop, report
   sizes, protocol gate, malformed/non-vendor/wrong-size descriptors.
 - Status parsing and implausible-report rejection, including mode 15.
@@ -74,7 +77,10 @@ go vet ./...
   explicit acknowledgement, active-profile requirement, per-group selection,
   no-change skipping, forced writes, page aliases, invalid groups, closed write
   gates, partial group failures, mock memory-read refusal, mock OS settings
-  refusal and the per-mode apply warning for groups without receiver capture.
+  refusal, the per-mode apply warning for groups without receiver capture,
+  the LOD capability scope, and the factory-reset endpoint's explicit
+  acknowledgement, standalone reset packet, record clearing and preservation of
+  local profiles.
 
 ### Embedded UI
 

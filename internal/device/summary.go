@@ -9,7 +9,7 @@ import (
 	"solakaka-sm809pro/internal/sm809pro"
 )
 
-const identityNote = "The captured Windows-application protocol implemented by this build is the 18-button layout verified on the wired 04f3:809e. USBPcap 67-69 contain the 04f3:809f 2.4 GHz receiver and show the same feature-report-6 command and acknowledgement layout for DPI, polling and lighting, plus input-report-4 status. Those three groups are capture-verified on the receiver; the other shared groups and the 04f3:809d Bluetooth identity have no direct capture or hardware evidence."
+const identityNote = "The captured Windows-application protocol implemented by this build is the 18-button layout verified on the wired 04f3:809e. USBPcap 67-71 contain the 04f3:809f 2.4 GHz receiver and show the same feature-report-6 command and acknowledgement layout for DPI, polling, lift-off distance and lighting, plus input-report-4 status. Those four groups are capture-verified on the receiver; the other shared groups have no receiver capture or hardware evidence. Bluetooth 04f3:809d is identified but not configurable: the vendor software has no Bluetooth customization and this application does not send configuration commands over Bluetooth."
 
 func vendorName(vid uint16) string {
 	if vid == sm809pro.VendorID {

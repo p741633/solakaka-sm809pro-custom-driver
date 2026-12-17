@@ -17,15 +17,15 @@ Reused/adapted portions:
 
 - The reverse-engineered SM809 macro event encoding and firmware macro layout,
   sensor table, polling-code table, button action table, DPI/action validation,
-  the LOD and hidden-command encodings, and IAP read behaviour. These are used
-  where the supplied Windows USBPcap captures do not exercise the command.
+  the hidden-command encodings, and IAP read behaviour. These are used where
+  the supplied Windows USBPcap captures do not exercise the command.
 - Reference packet fixtures copied into
   [`internal/sm809pro/testdata/ref.json`](internal/sm809pro/testdata/ref.json),
   and the real SM809 settings/macro dump copied into
   [`internal/sm809pro/testdata/flash`](internal/sm809pro/testdata/flash) for
   decoder tests.
 - The capture-derived 18-button Windows-application packet layout, checksum and
-  acknowledgement envelope, commands 1/2/3/4/6/7/8/15, input report 4 status
+  acknowledgement envelope, commands 1/2/3/4/5/6/7/8/15, input report 4 status
   layout and 0x87-byte settings layout are based on the supplied USBPcap files
   and the physical `04f3:809e` read-back, not on the reference web-driver
   layout. The two layouts are documented in

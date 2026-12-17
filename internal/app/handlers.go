@@ -76,6 +76,11 @@ func (s *Server) dispatch(r *http.Request, path string) (any, error) {
 			return nil, err
 		}
 		return s.readMemory(r)
+	case "device/factory-reset":
+		if err := method(r, "POST"); err != nil {
+			return nil, err
+		}
+		return s.factoryReset(r)
 	case "os-settings":
 		switch r.Method {
 		case http.MethodGet:

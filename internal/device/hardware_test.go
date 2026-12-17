@@ -445,9 +445,10 @@ func TestHardwarePowerAndSensorRoundTrip(t *testing.T) {
 	})
 }
 
-// LOD is documented by the web-driver reference but was not exercised by the
-// supplied Windows captures. This opt-in test checks whether this firmware
-// accepts command 5 and stores its result.
+// USBPcap 70 and 71 captured the vendor application's five-byte command 5
+// through the 2.4 GHz receiver. This opt-in wired test sends that production
+// encoding and checks that the firmware accepts it and stores the converted
+// value at flash offset 0x76.
 func TestHardwareLODRoundTrip(t *testing.T) {
 	mgr, ctx, cancel, st := hardwareManager(t)
 	defer cancel()

@@ -29,10 +29,11 @@ setting `MODE="0666"` on the matching nodes for these identities:
 |---|---|
 | Wired USB | `04f3:809e` (verified) |
 | 2.4 GHz dongle | `04f3:809f` |
-| Bluetooth | `04f3:809d` |
+| Bluetooth | `04f3:809d` (identified but not configurable) |
 
-Unplug and reconnect the mouse after installing or changing the rule. For
-Bluetooth, disconnect and reconnect the pairing.
+Unplug and reconnect the mouse after installing or changing the rule. Bluetooth
+configuration is out of scope; the rule only lets the application identify a
+paired device and explain that the write gate is closed.
 
 ### Verify device permissions
 
@@ -97,7 +98,8 @@ sudo udevadm trigger --subsystem-match=hidraw
 sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 ```
 
-For Bluetooth, reconnect the pairing.
+For Bluetooth, reconnect the pairing if you only need the device to be
+identified; it is not configurable over Bluetooth.
 
 ## Per-user launcher
 
@@ -208,7 +210,8 @@ If the Device page reports `permission-denied`:
 
 1. confirm the udev rule is installed and contains the mouse's current PID;
 2. reload udev and trigger both hidraw and 04f3 USB devices;
-3. unplug/reconnect the mouse (or reconnect Bluetooth);
+3. unplug/reconnect the mouse (for Bluetooth identification, reconnect the
+   pairing; configuration remains unavailable);
 4. check `/dev/bus/usb/*/*` and `/dev/hidraw*` for `crw-rw-rw-` as the desktop
    user (see [Verify device permissions](#verify-device-permissions)), and
    verify the user is not running the GUI via `sudo`.

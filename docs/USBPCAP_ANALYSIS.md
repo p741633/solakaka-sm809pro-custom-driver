@@ -2,8 +2,8 @@
 
 ## Scope
 
-`usbpcap/` contains 70 Windows USBPcap captures taken with Wireshark 5.0.0 on
-Windows 11 (26100). Files `00`–`66` are the wired mouse; files `67`–`69` are
+`usbpcap/` contains 72 Windows USBPcap captures taken with Wireshark 5.0.0 on
+Windows 11 (26100). Files `00`–`66` are the wired mouse; files `67`–`71` are
 the 2.4 GHz receiver. The files are named after the user operation performed
 in the vendor Windows application, for example
 `06-dpi[2]-1600-to-24000[max].pcapng` or
@@ -23,7 +23,7 @@ The wired target is:
   re-enumeration; the parser therefore finds the device descriptor in each file
   instead of assuming an address.
 
-The wireless target in captures `67`–`69` is:
+The wireless target in captures `67`–`71` is:
 
 - VID:PID `04f3:809f`, `bcdDevice` `0x0109`.
 - The same 59-byte configuration descriptor as the wired mouse: two HID
@@ -61,7 +61,7 @@ capture.
    `GET_REPORT` feature-6 completions, and interrupt-IN input reports with
    report ID 4.
 5. Record every other HID class or vendor control request on the target
-   device. The fixture contains none for all 70 captures.
+   device. The fixture contains none for all 72 captures.
 6. Validate every report-6 checksum with the production checksum function.
 
 `tools/usbpcap_extract.py` implements this and writes
@@ -91,10 +91,13 @@ python3 tools/usbpcap_extract.py
 | `67-2.4ghz-dpi-1600-to-1400` | Receiver: DPI stage 2 + lighting refresh | 2, 6 | 3 |
 | `68-2.4ghz-polling-rate-500-to-1000` | Receiver: polling rate | 4 | 1 |
 | `69-2.4ghz-color-[colorful breathing]-to-[starts twinkle]` | Receiver: lighting mode | 6 | 1 |
+| `70-mouse-lod-height-2mm-to-1mm` | Receiver: lift-off distance 2 mm → 1 mm | 5 | 1 |
+| `71-mouse-lod-height-1mm-to-2mm` | Receiver: lift-off distance 1 mm → 2 mm | 5 | 1 |
 
-Totals: **70 captures, 97 report-6 writes, 97 acknowledgement reads, 157 input
+Totals: **72 captures, 99 report-6 writes, 99 acknowledgement reads, 159 input
 status reports**. Wired-only totals are 67 captures, 92 writes, 92
-acknowledgements and 147 status reports.
+acknowledgements and 147 status reports. Receiver totals are 5 captures,
+7 writes, 7 acknowledgements and 12 status reports.
 
 ### Command distribution
 
@@ -104,12 +107,15 @@ acknowledgements and 147 status reports.
 | 2 (DPI) | 20 |
 | 3 (DPI colours) | 4 |
 | 4 (polling) | 5 |
+| 5 (LOD) | 2 |
 | 6 (lighting) | 14 |
 | 7 (power) | 11 |
 | 8 (sensor) | 7 |
 | 15 (reset) | 2 |
 
-Commands 5, 9, 10, 16 and 17 do not occur in the supplied captures.
+Receiver-only distribution: command 2 (2 packets), 4 (1), 5 (2) and 6 (2).
+Commands 1, 3, 7, 8 and 15 appear only on the wired mouse. Commands 9, 10,
+16 and 17 do not occur in the supplied captures.
 
 ## Sequence numbers
 
@@ -124,17 +130,19 @@ captures confirm:
 - The sequence does not reset between separate wired captures; the provider
   kept one rolling counter for that session.
 
-The three receiver captures are separate sessions: capture 67 starts at
-sequence 1 (three packets), capture 68 at 1 and capture 69 at 5. The sequence
-is therefore a per-session rolling value, not a permanent device identifier.
-The Linux application persists its own high-water mark so a new session never
-repeats the last command it sent.
+The receiver captures are separate sessions: capture 67 starts at sequence 1
+(three packets), capture 68 at 1, capture 69 at 5, capture 70 at `0x19` and
+capture 71 at `0x1a`. Captures 70 and 71 are one session with consecutive
+values. The sequence is therefore a per-session rolling value, not a permanent
+device identifier. The Linux application persists its own high-water mark so a
+new session never repeats the last command it sent.
 
 ## Timing
 
 - `SET_REPORT(6)` to `GET_REPORT(6)` request: about **60–75 ms** in the wired
-  captures and **63–66 ms** in the receiver captures (observed 60.4, 65.9,
-  66.4, 72.3 and 74.9 ms on the wire, and 64/63/66 ms over the receiver).
+  captures and **62–66 ms** in the receiver captures (observed 60.4, 65.9,
+  66.4, 72.3 and 74.9 ms on the wire, and 62.3–66.4 ms over the receiver,
+  including 62.6 ms and 62.3 ms in captures 70 and 71).
 - The next `SET_REPORT` follows about **0–1 ms after the acknowledgement**.
 - Input report 4 is pushed about every **5 seconds**; a hardware measurement
   from an open input node showed arrivals at 0.95, 5.94, 10.94 and 15.94 s.
@@ -148,7 +156,7 @@ repeats the last command it sent.
 
 ## Acknowledgement reads
 
-Every one of the 97 report-6 SET requests is followed by a `GET_REPORT(6)` that
+Every one of the 99 report-6 SET requests is followed by a `GET_REPORT(6)` that
 returns:
 
 ```text
@@ -156,13 +164,20 @@ returns:
 ```
 
 That is report ID 6, byte 1 = 1. No other acknowledgement form appears in the
-captures, including the five writes through the 2.4 GHz receiver. The Windows
+captures, including the seven writes through the 2.4 GHz receiver. The Windows
 application did not read the acknowledgement from input report 4; input report
 4 is status.
 
+Captures 70 and 71 request the GET_REPORT control transfer with `wLength=136`
+(the size used for the 0xBF/0xBD/0xBE style reports) while the completion
+returns the usual 32-byte report-6 acknowledgement. The SET_REPORT is still
+32 bytes. The reason for the larger request length is not explained by the
+captures or the known report descriptor; the acknowledgement bytes themselves
+are identical to every other capture.
+
 ## Status reports
 
-The 157 input report 4 records include changing DPI level, polling code,
+The 159 input report 4 records include changing DPI level, polling code,
 battery, charge state and lighting mode. Examples:
 
 ```text
@@ -173,10 +188,14 @@ battery, charge state and lighting mode. Examples:
 040101080002050001110001...   # 125 Hz
 ```
 
-The receiver's ten status records use the same layout. On USB power they report
+The receiver's twelve status records use the same layout. On USB power they report
 link 1, battery 100%, charge 0, sensor `0x11`, maximum polling code 1 and the
 same DPI-level/lighting fields. Capture 68 changes the polling code from 2
 (500 Hz) to 1 (1000 Hz); capture 69 changes the lighting mode from 2 to 1.
+Capture 67 reports polling code 2 (500 Hz) and lighting mode 2. Captures 70
+and 71 follow the earlier polling and lighting changes and report polling code
+1 (1000 Hz) and lighting mode 1; both still report link 1, battery 100%,
+charge 0 and sensor `0x11`.
 
 The status-after-reset frames show the factory state used by the application:
 polling code 2 (500 Hz), lighting mode 2, active DPI stage 1 zero-based, full
@@ -212,6 +231,60 @@ production encoder. The second report contains nine actions; the old
 web-driver's seven actions plus six `FF` padding bytes would have destroyed
 buttons 17 and 18.
 
+## Lift-off distance captures in detail
+
+Captures 70 and 71 were taken on the `04f3:809f` receiver, not the wired
+mouse. Each contains exactly one report-6 write, its `GET_REPORT(6)`
+acknowledgement and one input-report-4 status. No other HID class or vendor
+control request appears, so changing LOD needs no initialization, handshake or
+additional feature report.
+
+| Capture | Operation | Command-5 data after `sub=1` | Wire checksum |
+|---|---|---|---|
+| 70 | 2 mm → 1 mm | `01` | `0c` |
+| 71 | 1 mm → 2 mm | `02` | `0e` |
+
+The two complete wires are:
+
+```text
+06 05 19 01 0c 01 ff ff ... ff   # 2 mm -> 1 mm, seq 0x19
+06 05 1a 01 0e 02 ff ff ... ff   # 1 mm -> 2 mm, seq 0x1a
+```
+
+The checksum is at report offset 4, after the `sub=1` byte, and is computed
+over the report ID (`06`), the command, sequence and `sub` bytes, the LOD
+value and all `FF` padding. That makes the checksum bytes `0c`/`0e` look like a
+second payload byte if the checksum position is misread. They are not payload.
+The LOD value itself is a single byte: `01` for 1 mm and `02` for 2 mm. This is
+the same four-byte prefix and `FF` padding as the web-driver reference, so the
+production encoder required no change; the captures supply the missing
+receiver-path evidence and confirm the two values.
+
+No status field carries LOD. The receiver captures do not include an IAP
+read, so the value stored in flash after the wireless write is not directly
+observed. On the wired mouse the flash byte at `0x76` is the LOD value; the
+application reads that byte through the read-only IAP path and decodes 1 mm
+and 2 mm. A hardware round-trip of the same encoder changed that byte on the
+wired mouse. The new 2.4 GHz observation is capture-verified but has not been
+hardware-tested through the receiver.
+
+## Reset captures in detail
+
+Captures 01 and 66 each contain one command-15 write and no follow-up command:
+
+```text
+06 0f 01 01 16 ff 00 ... 00   # capture 01, seq 0x01
+06 0f 75 01 8a ff 00 ... 00   # capture 66, seq 0x75
+```
+
+The body is a single `0xFF`; the remaining bytes are zero padding and the
+checksum is at report offset 4. The next input-report-4 status shows active DPI
+level 1, polling code 2 (500 Hz) and lighting mode 2. There is no additional
+set-up packet after the acknowledgement. The captures do not read the full
+flash, so the button, DPI-stage and macro contents restored by a reset are not
+directly observed; the factory flash dump and the application's 18-button
+default table are the separate evidence for those defaults.
+
 ## What the captures do not contain
 
 - No HID report descriptor request. The report descriptors used by the
@@ -222,41 +295,86 @@ buttons 17 and 18.
 - No IAP/`0xBF` read. The settings-memory layout was read from the hardware
   separately, read-only.
 - No macro operation, profile switching or onboard-profile command.
-- No writes of commands 5, 9, 10, 16 or 17.
+- No writes of commands 9, 10, 16 or 17.
+- No LOD read-back or status field, and no LOD write on the wired mouse.
+- No read-back of the flash contents after the LOD writes or after reset.
 - No 04f3:809d Bluetooth traffic.
-- No receiver writes of commands 1 (keys), 3 (DPI colours), 5 (LOD), 7
-  (power), 8 (sensor), 15 (reset), 16/17 (macros), and no IAP/`0xBF` request
-  through the receiver.
+- No receiver writes of commands 1 (keys), 3 (DPI colours), 7 (power), 8
+  (sensor), 15 (reset), 16/17 (macros), and no IAP/`0xBF` request through the
+  receiver.
 - No vendor control request through the receiver other than the feature-report-6
   command channel and its acknowledgement.
 - No Windows lighting brightness, speed or direction change; those bytes are
   constant in all captures.
+
+## Implementation map
+
+| Operation | Captures | Protocol encoder | Application / GUI | Verification |
+|---|---|---|---|---|
+| Report-6 envelope and acknowledgement | all | `SetChecksum`, `WirePayload`, `SendCommandTimed` in `internal/sm809pro` | `internal/device/backend.go`, `internal/hidraw` | Byte-exact against every capture; wired hardware tested |
+| Factory reset (command 15) | 01, 66 | `EncodeReset`, `BuildGroup(GroupReset)` | `internal/app/reset.go`, Device page button, `internal/app/handlers.go` | Wire compared with both captures; new UI flow tested against the mock backend, not hardware |
+| Power / wake (command 7) | 02–05, 35–41 | `EncodePower` | Performance page, profile apply | Byte-exact; wired hardware round-trip |
+| DPI (command 2) | 06–08, 13–18, 67 | `EncodeDPI` | Performance page, profile apply | Byte-exact; wired hardware round-trip; receiver DPI X/Y captured |
+| DPI indicator colours (command 3) | 09–12 | `EncodeDPIColors` | Performance page per-stage colour inputs | Byte-exact; wired hardware read-back; no receiver capture |
+| Polling rate (command 4) | 31–34, 68 | `EncodePollRate` | Performance page | Byte-exact; wired hardware round-trip; receiver captured |
+| LOD height (command 5) | 70, 71 | `EncodeLOD`, `LODValue` | Performance page LOD select, profile apply | Byte-exact; wired hardware round-trip of the same encoder; receiver captured, not hardware tested |
+| Lighting (command 6) | 19–30, 67, 69 | `EncodeLighting` | Lighting page | Byte-exact; wired hardware storage tested; receiver captured |
+| Sensor options (command 8) | 42–48 | `EncodeSensor` | Performance page | Byte-exact; wired hardware round-trip |
+| Button actions (command 1) | 49–65 | `EncodeKeys` | Keys page | Byte-exact for all 17 reassignments; wired hardware round-trip |
+| Flash read-back | none | `ReadIAP`, `DecodeMouse` | Device page read action | Wired hardware only; never over the receiver |
+
+The operation-specific GUI and apply paths are described in
+[USB_PROTOCOL.md](USB_PROTOCOL.md). No Bluetooth path is implemented: the
+`04f3:809d` identity is recognized only so the application can explain why the
+write gate stays closed.
+
+## Known uncertainties
+
+- LOD writes over the 2.4 GHz receiver are acknowledged, but no receiver
+  capture contains a flash read. Persistence of the wireless LOD write is
+  therefore not directly proven by the captures; the wired flash read-back and
+  hardware round-trip are separate evidence.
+- Captures 70 and 71 issue `GET_REPORT(6)` with `wLength=136` while the
+  completion is the usual 32-byte acknowledgement. The reason is not known.
+  The application uses the descriptor-declared 32-byte report and does not
+  reproduce the oversized request.
+- The post-reset status proves only the active DPI stage, polling code and
+  lighting mode. The captured reset does not read the full flash, so the
+  restored button table, DPI values, colours, power, sensor and macro contents
+  are inferred from the factory flash dump rather than observed after reset.
+- Receiver captures do not cover keys, DPI colours, power, sensor, reset,
+  macros or any IAP read. Those remain on the shared 809x path and are marked
+  unverified for the receiver in the application.
+- No Bluetooth traffic exists in the supplied captures. Bluetooth
+  configuration is explicitly out of scope and is not implemented.
 
 ## Confidence
 
 **Confirmed by the captures:** report-6 envelope and checksum; rolling sequence;
 GET_REPORT acknowledgement; commands 1, 2, 3, 4, 6, 7, 8 and 15 on the wired
 mouse; the 18-button order and all 17 reassignments; the lighting
-mode/colour layout; status input report 4 field behaviour.
+mode/colour layout; status input report 4 field behaviour; the command-15
+reset and its post-reset status.
 
 **Confirmed by the receiver captures:** the 04f3:809f receiver uses the same
 feature-report-6 envelope, checksum, sequence, GET_REPORT acknowledgement,
 input-report-4 status and USB interface layout as the wired mouse; commands 2
-(DPI), 4 (polling) and 6 (lighting) were written through it and its status
-changed accordingly. The receiver itself has no separate bootstrap sequence in
-these captures.
+(DPI), 4 (polling), 5 (LOD, 1 mm and 2 mm) and 6 (lighting) were written
+through it; the polling and lighting status changed after their writes. The
+receiver itself has no separate bootstrap sequence in these captures.
 
 **Confirmed by captures plus hardware read-back:** flash persistence and the
 0x87-byte configuration layout; control of polling, DPI, buttons, lighting,
-power, sensor and LOD.
+power, sensor and LOD on the wired mouse.
 
 **Strongly inferred:** the semantic names of mouse bits 32/64 and of the
 opaque lighting brightness/speed and direction bytes; the remaining shared
-groups (keys, macros, DPI colours, LOD, power, sensor) behaving the same
-through the 809f receiver; the 809d Bluetooth protocol sharing the 809e layout.
+groups (keys, macros, DPI colours, power, sensor) behaving the same through
+the 809f receiver.
 
-**Reference-only:** commands 5, 9, 10, 16/17 (some hardware-tested as noted),
+**Reference-only:** commands 9, 10, 16/17 (some hardware-tested as noted),
 higher polling codes and sensors other than PAW3311.
 
-**Unsupported:** firmware flashing, IAP writes, factory reset from the UI,
-lighting zones, cursor movement in macros, host-side macro execution.
+**Unsupported:** firmware flashing, IAP writes, lighting zones, cursor movement
+in macros, host-side macro execution and Bluetooth configuration (out of
+scope; no Bluetooth capture exists).

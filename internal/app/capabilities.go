@@ -14,7 +14,7 @@ type Capability struct {
 
 const (
 	CapVerifiedWired     = "Verified on the physical wired SM809 Pro (04f3:809e)"
-	CapCapturedWireless  = "Verified from USBPcap 67-69 on the 04f3:809f receiver; not hardware-tested"
+	CapCapturedWireless  = "Verified from USBPcap 67-71 on the 04f3:809f receiver; not hardware-tested"
 	CapVerifiedStored    = "Verified on hardware: state stored and read back; physical effect not observed"
 	CapPartiallyVerified = "Partially verified on the physical wired SM809 Pro"
 	CapUnverifiedPath    = "No capture or hardware test for this connection path"
@@ -39,19 +39,19 @@ func Capabilities() []Capability {
 			Feature: "2.4 GHz 04f3:809f", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
 			Status: CapCapturedWireless,
-			Note:   "USBPcap 67-69 contain the 04f3:809f receiver. They show the same 32-byte feature-report-6 SET_REPORT, the same checksum and sequence, the same GET_REPORT(6) acknowledgement and the same input-report-4 status as the wired mouse. The receiver was configured for DPI (command 2, X and Y), polling (command 4) and lighting (command 6), and its status changed after each write. No receiver capture shows keys, macros, DPI colours, LOD, power or sensor writes. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
+			Note:   "USBPcap 67-71 contain the 04f3:809f receiver. They show the same 32-byte feature-report-6 SET_REPORT, the same checksum and sequence, the same GET_REPORT(6) acknowledgement and the same input-report-4 status as the wired mouse. The receiver was configured for DPI (command 2, X and Y), polling (command 4), lift-off distance (command 5) and lighting (command 6), and its status changed after the polling and lighting writes. No receiver capture shows keys, macros, DPI colours, power, sensor or reset writes. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
 		},
 		{
 			Feature: "2.4 GHz shared groups without receiver capture", GUI: true,
 			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
 			Status: CapUnverifiedPath,
-			Note:   "Button mapping and macros, DPI colours, LOD, power/wake and sensor options use the same verified 809x command envelope and production encoders, but no 04f3:809f capture was supplied for them and no receiver hardware test exists. They remain available through the shared path after the live gate; treat their 2.4 GHz behaviour as unverified.",
+			Note:   "Button mapping and macros, DPI colours, power/wake, sensor options and factory reset use the same verified 809x command envelope and production encoders, but no 04f3:809f capture was supplied for them and no receiver hardware test exists. They remain available through the shared path after the live gate; treat their 2.4 GHz behaviour as unverified.",
 		},
 		{
-			Feature: "Bluetooth 04f3:809d", GUI: true,
-			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
-			Status: CapUnverifiedPath,
-			Note:   "No Bluetooth capture or hardware was available. The wired-only IAP memory channel is refused. The input-report-4 status path is assumed; feature report 5 is retained only as a validated fallback.",
+			Feature: "Bluetooth 04f3:809d (not configurable)", GUI: true,
+			ProtocolIdentified: false, Implemented: false, HardwareVerified: false,
+			Status: CapUnsupported,
+			Note:   "The vendor software does not support mouse customization over Bluetooth, and no Bluetooth capture exists. The identity is listed only so a paired mouse can be recognized; the write gate stays closed and no configuration command is sent over Bluetooth. Use wired USB or the 2.4 GHz receiver.",
 		},
 		{
 			Feature: "HID compatibility gate", GUI: true,
@@ -99,7 +99,7 @@ func Capabilities() []Capability {
 			Feature: "Lift-off distance (LOD)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedStored,
-			Note:   "Command 5 is not present in the supplied Windows captures; the reference web driver documents it. It works on the physical wired mouse and the LOD byte was read back. The vendor Windows application does not expose LOD.",
+			Note:   "USBPcap 70 and 71 show the vendor application changing 2 mm to 1 mm and back through the 04f3:809f receiver with one command-5 feature-report-6 write and the standard GET_REPORT(6) acknowledgement. The captured body is 0x01 for 1 mm and 0x02 for 2 mm, padded with 0xFF, matching the reference encoder. Only these two values are supported. No status field carries LOD; on wired USB it is read from flash offset 0x76. The 2.4 GHz write is capture-verified but not hardware-tested.",
 		},
 		{
 			Feature: "Battery and connection status", GUI: true,
@@ -114,10 +114,10 @@ func Capabilities() []Capability {
 			Note:   "The actual config sector was read through the read-only IAP channel and decoded with the 18-button 0x87-byte layout. The hardware round-trips use this read-back. Macro-slot reading was exercised for button 1; the optional lighting-zone patch detection was not exercised.",
 		},
 		{
-			Feature: "Factory reset (command 15)", GUI: false,
-			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
-			Status: CapUnsupported,
-			Note:   "Command 15 is present in two captures, but it is deliberately not exposed. Local profile reset is a different operation and never touches the mouse.",
+			Feature: "Factory reset (command 15)", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
+			Status: "Implemented from USBPcap 01 and 66; not hardware-tested through this application",
+			Note:   "USBPcap 01 and 66 show one command-15 write with body 0xFF, then the standard acknowledgement. The next input-report-4 status shows the factory state: active DPI level 1, polling code 2 (500 Hz) and lighting mode 2. No extra initialization follows the reset. The application sends only the captured single packet, clears its per-device record so stale sync claims are not kept, refreshes status, and leaves local profiles untouched. On wired USB the restored configuration can be read back with the read-only IAP path.",
 		},
 		{
 			Feature: "Firmware flashing / bootloader", GUI: false,
