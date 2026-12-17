@@ -209,7 +209,7 @@ func readUevent(path string) (map[string]string, error) {
 	return out, nil
 }
 
-// parseHIDID parses HID_ID=0003:000004F3:0000026E.
+// parseHIDID parses HID_ID=0003:000004F3:0000809E.
 func parseHIDID(s string) (bus, vid, pid uint16, err error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	if len(parts) != 3 {

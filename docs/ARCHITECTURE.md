@@ -54,8 +54,8 @@ layer that decides whether a device is selected, verified and writable.
 5. acquires the single-instance lock;
 6. opens the profile store and journal;
 7. constructs the device manager and performs an initial **read-only** scan
-   (an initial verification may read feature report 5; it never sends report
-   6);
+   (verification reads the live report descriptors and the pushed input
+   report 4; it never sends report 6);
 8. handles `--probe-status` or the read-only `--diagnostics` JSON report;
 9. starts the loopback server and the periodic scan loop;
 10. opens the native window, or waits for Ctrl-C with `--serve`.
@@ -82,7 +82,7 @@ Nodes are grouped:
 The stable device ID uses the topology plus VID:PID. The fingerprint additionally
 includes serial/MAC and release so a different mouse at the same USB port does
 not inherit another device's app-side records. `RealBackend.Scan` filters to
-the six supported SM809 Pro identities and attaches read-only USB topology
+the three supported SM809 Pro identities and attaches read-only USB topology
 from `internal/usb`.
 
 ## Compatibility gate
@@ -94,24 +94,29 @@ The gate has two layers.
 - parse HID short/long items, Push/Pop, collection usage-page stack;
 - sum Input/Output/Feature bits per report ID;
 - mark reports inside a collection on usage page `0x000A`;
-- require vendor input 4 (≥10 data bytes), vendor feature 5 (≥10), vendor
-  feature 6 (≥31).
+- require vendor input 4 (≥10 data bytes) and vendor feature 6 (≥31);
+  feature 5 is optional because it is not a status record on the captured
+  firmware.
 
 **Live layer** (`internal/device/backend.go`):
 
 - identity and HID bus must match the PID's mode;
 - open the command node read-write and read its **live** report descriptor;
-- open the status node and read its live report descriptor;
-- read feature report 5 with `HIDIOCGFEATURE` only;
+- open the input node, verify its live report descriptor and wait for the
+  pushed input report 4 (seven-second bound);
+- try feature report 5 only as a validated fallback; on the physical SM809
+  Pro it returns a firmware string and is rejected;
 - parse a plausible status (link 0/1, DPI 0..7, known polling code, battery
-  0..100, charge 0..2, lighting 0..10, known sensor);
+  0..100, charge 0..2, lighting 0..7 or 15, known sensor);
 - record a detailed `Compatibility` with checks, node paths and descriptor
   evidence.
 
 `WriteGate` is computed from the cached compatibility and latest filtered
 status:
 
-- `ready` only if verified and link is true;
+- `protocol-unsupported` when the verified device's packet layout is not
+  implemented;
+- `ready` only if verified, the packet layout is implemented and link is true;
 - `device-offline` if link is false;
 - `status-pending` if no valid status is available;
 - `permission-denied`, `incompatible`, `verification-failed`, or
@@ -131,7 +136,8 @@ detached.
 | Report descriptor | `HIDIOCGRDESCSIZE`, `HIDIOCGRDESC` |
 | Feature send | `HIDIOCSFEATURE(length)` |
 | Feature read | `HIDIOCGFEATURE(length)` |
-| Input read | `HIDIOCGINPUT(length)` (implemented, not used for routine status) |
+| Input read | `HIDIOCGINPUT(length)` (implemented but returns `EPIPE` on the SM809 Pro) |
+| Input stream | non-blocking `read()` on the vendor-interface node |
 
 The feature buffer always includes the report ID at byte 0. The command channel
 uses report ID 6, 31 data bytes. IAP uses report ID `0xBF`, 135 data bytes.
@@ -152,13 +158,36 @@ transport is used; the old application's USBFS helper was removed.
 - `memory.go` — settings-flash layout, macro-event decoder, mouse-memory
   decoder;
 - `iap.go` — read-only IAP request/response handling;
-- `sender.go` — the feature-report-6 send/acknowledge/retry loop;
+- `sender.go` — the feature-report-6 send/acknowledge/retry loop and the
+  strict captured 32-byte acknowledgement validator;
+- `evidence.go` — per-mode evidence boundary: wired groups are hardware
+  verified (the wired LOD command is also captured in 72/73), the 2.4 GHz
+  receiver has USBPcap evidence for DPI, polling, LOD and lighting, and the
+  remaining shared groups are reported as unverified;
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
 
-The packet encoder tests use the reference fixtures in
-`internal/sm809pro/testdata/ref.json` and compare bytes exactly, including the
-32-byte macro encoder buffers that the transport truncates to 31 payload bytes.
+The capture regression tests use
+`internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file,
+now 69 wired and 5 receiver captures) and compare the production encoders byte
+for byte, including the 32-byte macro encoder buffers that the transport
+truncates to 31 payload bytes. The receiver captures also confirm the target
+identity, the two-interface configuration descriptor, the feature-6
+acknowledgement and the input-report-4 status changes. The old
+`testdata/ref.json` reference fixtures are retained only for the macro
+encoders that the Windows captures do not exercise; captures 70–73 supersede
+the LOD fixture.
+
+The 2.4 GHz receiver (04f3:809f) uses the same wire format and therefore the
+same transport, encoder and sender path. It has no separate initialization
+packet in the captures. The differences are capability-level: the IAP read
+channel is wired-only, and command groups without receiver captures are marked
+unverified in the capability matrix and in the apply result.
+
+Bluetooth (04f3:809d) is identified so the UI can show the device, but it is
+not a configuration path. The vendor software does not support mouse
+customization over Bluetooth, no Bluetooth capture exists, and the write gate
+is kept closed. No Bluetooth-specific encoder or transport is implemented.
 
 ## Device manager
 
@@ -218,6 +247,25 @@ A group signature is the SHA-256 of the actual wire payloads with sequence
 numbers zeroed. It identifies the configuration being diffed, not the sequence
 metadata.
 
+## Factory reset flow
+
+`device/factory-reset` is a standalone, explicit action:
+
+1. require `acknowledge: true` and an open write gate;
+2. back up local profiles and the app-side journal;
+3. reserve one sequence and build `GroupReset` (command 15 only, never part of
+   `AllGroups` or "write entire profile");
+4. send the one packet and require its acknowledgement;
+5. clear the device's journal record, because no previous signature describes
+   the reset mouse anymore;
+6. refresh the status and return a result that states local profiles were not
+   changed.
+
+A failed attempt also clears the record, since the mouse may or may not have
+applied the reset. The Device page exposes the action behind a confirmation and
+says that a wired read can load the restored configuration into a new local
+profile.
+
 ## Profiles, store, journal and sequences
 
 `internal/store`:
@@ -235,8 +283,10 @@ the current operational sequence rather than rolling it back.
 
 `internal/store/journal.go` records per device/group signatures with source
 (`firmware-acknowledged`, `read-from-mouse`, `mock-transfer-simulated`). It is
-app-side evidence only. The Device page compares the active profile with this
-record but labels it as not a live read.
+app-side evidence only. The state API and diagnostics expose the comparison;
+it is not a live read. The production Device page does not show the raw
+journal table. `Journal.Clear` removes one device's record after a factory
+reset.
 
 ## Read-only memory flow
 
@@ -245,7 +295,7 @@ record but labels it as not a live read.
 1. requires a selected, verified, wired device with IAP report `0xBF`;
 2. opens the IAP node, verifies its live descriptor, and sends only zero-write
    length/zero-command read requests;
-3. reads the config (0x81 bytes) and each used macro slot twice, comparing the
+3. reads the config (0x87 bytes) and each used macro slot twice, comparing the
    passes;
 4. optionally checks the known optional zones-patch signature at `0x41C00`;
 5. decodes the result into a `ProfileConfig`;
@@ -254,8 +304,8 @@ record but labels it as not a live read.
 7. records the read group signatures as `read-from-mouse`;
 8. does not activate the profile.
 
-Turning the dongle or Bluetooth channel into an IAP read is deliberately
-blocked.
+Turning the dongle channel into an IAP read is deliberately blocked. Bluetooth
+is not configurable at all.
 
 ## UI
 
@@ -269,14 +319,15 @@ features:
 
 - Keys page mouse photograph (`web/assets/sm809pro.png`, a transparent
   derivative of the supplied `web/assets/sm809pro.jpg`) with physical marker
-  positions for buttons 1..16;
+  positions for buttons 1..18;
 - editing panels for fixed actions, keyboard combinations, rapid fire and
   macros;
 - macro manager/editor;
 - DPI controls bound to the server-reported sensor limits;
-- a Device page with connection status, battery, compatibility checks, HID
-  report descriptors, USB topology, mode matrix, read-only memory action,
-  full-profile write action, app-side sync and feature/verification matrix;
+- a Device page for normal users with connection status, battery, read-only
+  settings read and full-profile write actions. Protocol diagnostics and the
+  capability matrix are available through `--diagnostics`, not the production
+  GUI;
 - explicit rendering of unavailable/demo states.
 
 The photo markers are presentation data only. The protocol numbering and

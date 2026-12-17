@@ -31,7 +31,12 @@ const (
 	IAPReportDataLen = 135
 	IAPReportLen     = IAPReportDataLen + 1
 
-	NumButtons = 16
+	// The physical SM809 Pro enumerates 18 assignable buttons. The Windows
+	// application's key writes carry two packets of nine three-byte actions
+	// each (verified from the USBPcap captures). The 16-button web-driver
+	// protocol documented by the reference project is therefore not enough to
+	// preserve buttons 17 and 18.
+	NumButtons = 18
 
 	// The SM809 web configuration exposes six DPI stages. The firmware has
 	// storage for eight, so the eight-entry arrays retain unused slots.
@@ -60,6 +65,73 @@ const (
 	cmdReportID = CommandReportID
 )
 
+// Lift-off distance presets confirmed by the Windows USBPcap captures.
+//
+// Command 5 has the same four-byte prefix as the web-driver reference
+// ({cmd, seq, sub=1, millimetres}) and the reference's 0xFF padding:
+//
+//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 70 (receiver), 2 -> 1 mm
+//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 71 (receiver), 1 -> 2 mm
+//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 72 (wired),    2 -> 1 mm
+//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 73 (wired),    1 -> 2 mm
+//
+// The wired and receiver captures use the same command layout; only the
+// sequence, checksum and selected value change. The checksum byte is inserted
+// at wire index 4 (after sub) and includes the 0xFF padding, so the captured
+// checksum bytes are easy to mistake for a second payload byte. They are not
+// payload. Only 1 mm and 2 mm appear in the captures; no other value is
+// accepted.
+var lodPresets = []struct {
+	mm    int
+	value byte
+}{
+	{mm: 1, value: 0x01},
+	{mm: 2, value: 0x02},
+}
+
+// SupportedLODValues returns the lift-off distances with captured encodings,
+// in ascending order. The result is a copy.
+func SupportedLODValues() []int {
+	out := make([]int, 0, len(lodPresets))
+	for _, p := range lodPresets {
+		out = append(out, p.mm)
+	}
+	return out
+}
+
+// ValidLOD reports whether mm has a captured command-5 encoding.
+func ValidLOD(mm int) bool {
+	for _, p := range lodPresets {
+		if p.mm == mm {
+			return true
+		}
+	}
+	return false
+}
+
+// LODValue returns the captured command-5 value byte for one preset.
+func LODValue(mm int) (byte, bool) {
+	for _, p := range lodPresets {
+		if p.mm == mm {
+			return p.value, true
+		}
+	}
+	return 0, false
+}
+
+// DecodeLOD maps a command-5 value byte (also the byte stored in the wired
+// settings flash at 0x76) back to millimetres. Only the values observed in
+// USBPcap 70-73 are accepted; anything else is unknown rather than silently
+// defaulted.
+func DecodeLOD(value byte) (int, bool) {
+	for _, p := range lodPresets {
+		if p.value == value {
+			return p.mm, true
+		}
+	}
+	return 0, false
+}
+
 // KeyCode is the three-byte action assigned to one physical button.
 type KeyCode [3]byte
 
@@ -67,8 +139,11 @@ type KeyCode [3]byte
 var Unassigned = KeyCode{0xFF, 0xFF, 0xFF}
 
 // dualPacketOrder is the button order used by the two keys packets. The array
-// is indexed by physical button number minus one.
-var dualPacketOrder = [NumButtons]int{11, 12, 13, 14, 15, 9, 10, 0, 1, 2, 3, 4, 5, 8, 6, 7}
+// is indexed by physical button number minus one. Values are zero-based button
+// indices. The captured Windows application sends the first nine buttons in
+// the first packet and the remaining nine in the second; buttons 17 and 18 are
+// not padding.
+var dualPacketOrder = [NumButtons]int{11, 12, 13, 14, 15, 9, 10, 0, 1, 2, 3, 4, 5, 8, 6, 7, 16, 17}
 
 // SetChecksum mirrors the web driver's checksum insertion. The checksum starts
 // at the command report ID (6), sums all payload bytes and is inserted at
@@ -95,7 +170,7 @@ func pad(u []byte, n int, v byte) []byte {
 	return u
 }
 
-// EncodeKeys builds the two key-assignment packets for all 16 buttons.
+// EncodeKeys builds the two key-assignment packets for all 18 buttons.
 // codes[i] is the action for physical button i+1; a zero code is treated as
 // unassigned and encoded as FF FF FF. The firmware's packet order is defined
 // by dualPacketOrder, not by the physical numbering.
@@ -111,12 +186,12 @@ func EncodeKeys(codes [NumButtons]KeyCode, seq func() byte) [][]byte {
 	for i := 0; i < 9; i++ {
 		h = append(h, get(dualPacketOrder[i])...)
 	}
-	p1 := SetChecksum(pad(h, 30, 0xFF))
+	p1 := SetChecksum(h)
 	y := []byte{cmdKeys, seq(), 18}
 	for i := 9; i < NumButtons; i++ {
 		y = append(y, get(dualPacketOrder[i])...)
 	}
-	p2 := SetChecksum(pad(y, 30, 0xFF))
+	p2 := SetChecksum(y)
 	return [][]byte{p1, p2}
 }
 
@@ -147,6 +222,7 @@ type SensorInfo struct {
 	ID      int    `json:"id"`
 	Name    string `json:"name"`
 	Step    int    `json:"step"`
+	MinDPI  int    `json:"minDPI"`
 	MaxDPI  int    `json:"maxDPI"`
 	Default []int  `json:"-"`
 }
@@ -154,15 +230,19 @@ type SensorInfo struct {
 // Sensors is the sensor table from the vendor web driver. MaxDPI is clamped
 // to the firmware lookup tables where their extent is known.
 var Sensors = map[int]SensorInfo{
-	0x11: {ID: 0x11, Name: "PAW3311", Step: 100, MaxDPI: 24000, Default: []int{1200, 1600, 2400, 3200, 6400, 16000}},
-	0x95: {ID: 0x95, Name: "PAW3395", Step: 50, MaxDPI: 26000, Default: []int{400, 800, 1600, 3200, 6400, 26000}},
-	0x50: {ID: 0x50, Name: "PAW3950", Step: 50, MaxDPI: 30000, Default: []int{400, 800, 1600, 3200, 6400, 30000}},
-	0x20: {ID: 0x20, Name: "PAW3220", Step: 100, MaxDPI: 8000, Default: []int{400, 800, 1600, 3200, 6400, 8000}},
-	0x12: {ID: 0x12, Name: "PAW3212", Step: 100, MaxDPI: 4800, Default: []int{400, 800, 1600, 2400, 3200, 4800}},
-	0x09: {ID: 0x09, Name: "PMW3809", Step: 100, MaxDPI: 6000, Default: []int{400, 800, 1600, 2400, 3200, 6000}},
-	0x06: {ID: 0x06, Name: "S205", Step: 100, MaxDPI: 12800, Default: []int{400, 800, 1600, 3200, 6400, 12800}},
-	0x70: {ID: 0x70, Name: "OM70", Step: 100, MaxDPI: 30000, Default: []int{400, 800, 1600, 3200, 6400, 30000}},
-	0x25: {ID: 0x25, Name: "0x25", Step: 100, MaxDPI: 12800, Default: []int{400, 800, 1600, 3200, 6400, 12800}},
+	// The Windows SM809 Pro application allowed 100 DPI on the PAW3311,
+	// which is one sensor step (code 0). The reference web driver used a
+	// 2*step minimum; that remains the conservative value for sensors for
+	// which no Windows-application capture exists.
+	0x11: {ID: 0x11, Name: "PAW3311", Step: 100, MinDPI: 100, MaxDPI: 24000, Default: []int{1200, 1600, 2400, 3200, 6400, 16000}},
+	0x95: {ID: 0x95, Name: "PAW3395", Step: 50, MinDPI: 100, MaxDPI: 26000, Default: []int{400, 800, 1600, 3200, 6400, 26000}},
+	0x50: {ID: 0x50, Name: "PAW3950", Step: 50, MinDPI: 100, MaxDPI: 30000, Default: []int{400, 800, 1600, 3200, 6400, 30000}},
+	0x20: {ID: 0x20, Name: "PAW3220", Step: 100, MinDPI: 200, MaxDPI: 8000, Default: []int{400, 800, 1600, 3200, 6400, 8000}},
+	0x12: {ID: 0x12, Name: "PAW3212", Step: 100, MinDPI: 200, MaxDPI: 4800, Default: []int{400, 800, 1600, 2400, 3200, 4800}},
+	0x09: {ID: 0x09, Name: "PMW3809", Step: 100, MinDPI: 200, MaxDPI: 6000, Default: []int{400, 800, 1600, 2400, 3200, 6000}},
+	0x06: {ID: 0x06, Name: "S205", Step: 100, MinDPI: 200, MaxDPI: 12800, Default: []int{400, 800, 1600, 3200, 6400, 12800}},
+	0x70: {ID: 0x70, Name: "OM70", Step: 100, MinDPI: 200, MaxDPI: 30000, Default: []int{400, 800, 1600, 3200, 6400, 30000}},
+	0x25: {ID: 0x25, Name: "0x25", Step: 100, MinDPI: 200, MaxDPI: 12800, Default: []int{400, 800, 1600, 3200, 6400, 12800}},
 }
 
 // SensorFor returns the sensor description. Unknown sensor types fall back to a
@@ -172,7 +252,7 @@ func SensorFor(t int) SensorInfo {
 	if s, ok := Sensors[t]; ok {
 		return s
 	}
-	return SensorInfo{ID: t, Name: fmt.Sprintf("0x%02X", t), Step: 100, MaxDPI: 12000, Default: []int{400, 800, 1600, 3200, 6400, 12000}}
+	return SensorInfo{ID: t, Name: fmt.Sprintf("0x%02X", t), Step: 100, MinDPI: 200, MaxDPI: 12000, Default: []int{400, 800, 1600, 3200, 6400, 12000}}
 }
 
 // EncodeDPI mirrors the vendor encoder. sub 2 is the X axis and sub 18 the Y
@@ -186,17 +266,20 @@ func EncodeDPI(axis byte, levels []int, count, current, sensorType int, seq func
 	}
 	o = append(o, byte(mask))
 	for i := 0; i < DPIStorageSlots; i++ {
-		de := 0
+		pe := 0
 		if i < count {
-			de = 1600
+			de := 1600
 			if i < len(levels) && levels[i] != 0 {
 				de = levels[i]
 			}
+			pe = de/si.Step - 1
 		}
-		pe := de/si.Step - 1
 		o = append(o, byte(pe&0xFF), byte((pe>>8)&0xFF))
 	}
-	return SetChecksum(pad(o, 30, 0xFF))
+	// The Windows application stores zero for DPI slots above the enabled
+	// stage count and zero-pads the rest of the report. The web-driver
+	// reference used 0xFFFF and 0xFF padding; the captures show 0x0000/0x00.
+	return SetChecksum(pad(o, 30, 0))
 }
 
 // EncodeDPIColors encodes the eight DPI-stage colours.
@@ -205,7 +288,9 @@ func EncodeDPIColors(colors [8]uint32, seq func() byte) []byte {
 	for _, c := range colors {
 		o = append(o, byte(c>>16), byte(c>>8), byte(c))
 	}
-	return SetChecksum(pad(o, 30, 0xFF))
+	// The Windows application pads the three remaining bytes with zero; the
+	// web-driver reference used 0xFF.
+	return SetChecksum(pad(o, 30, 0))
 }
 
 // EncodePollRate encodes a firmware polling-rate code, not a frequency in Hz.
@@ -213,14 +298,20 @@ func EncodePollRate(code int, seq func() byte) []byte {
 	return SetChecksum(pad([]byte{cmdPollRate, seq(), 1, byte(code)}, 30, 0))
 }
 
-// EncodeLOD encodes the lift-off distance in millimetres (1 or 2).
+// EncodeLOD encodes the lift-off distance in millimetres. Only 1 mm and 2 mm
+// have captured encodings; an unsupported value returns nil. Callers validate
+// the value first (BuildGroup, ValidateLocal and the API).
 func EncodeLOD(mm int, seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdLOD, seq(), 1, byte(mm)}, 30, 0xFF))
+	value, ok := LODValue(mm)
+	if !ok {
+		return nil
+	}
+	return SetChecksum(pad([]byte{cmdLOD, seq(), 1, value}, 30, 0xFF))
 }
 
 // EncodePower encodes sleep and illumination-on-movement settings.
 func EncodePower(sleepMin int, moveWakeup, moveLighting bool, seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdPower, seq(), 1, byte(sleepMin), b2u(moveWakeup), b2u(moveLighting)}, 30, 0xFF))
+	return SetChecksum(pad([]byte{cmdPower, seq(), 1, byte(sleepMin), b2u(moveWakeup), b2u(moveLighting)}, 30, 0))
 }
 
 // EncodeDebounce sets the hidden key debounce threshold (command 9). The stock
@@ -237,20 +328,40 @@ func EncodeZones(v int, seq func() byte) []byte {
 
 // EncodeSensor encodes angle snap, motion sync and ripple control.
 func EncodeSensor(angleSnap, motionSync, ripple bool, seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdSensor, seq(), 1, b2u(angleSnap), b2u(motionSync), b2u(ripple)}, 30, 0xFF))
+	return SetChecksum(pad([]byte{cmdSensor, seq(), 1, b2u(angleSnap), b2u(motionSync), b2u(ripple)}, 30, 0))
 }
 
-// EncodeLighting encodes the SM809 lighting scheme. The verified SM809 scheme
-// has no brightness, speed or RGB payload: all modes 1..10 use [255, mode, 0,
-// 0]. Mode 0 is off. The 0xFF at index 3 is the scheme flag, not brightness.
-func EncodeLighting(mode int, seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdLighting, seq(), 1, 255, byte(mode), 0, 0}, 30, 0xFF))
+// Lighting bytes observed as constant in every Windows-application capture.
+// The reference web driver used 0xFF for the first byte; the Windows
+// application uses 0x00. Bytes 2 and 3 match the reference's
+// brightness/speed and direction fields. No capture changes them, so they are
+// exposed in LightingConfig for read-back/preservation but are not presented
+// as verified brightness or speed controls.
+const (
+	LightingSchemeByte             = 0x00
+	DefaultLightingBrightnessSpeed = 0x42
+	DefaultLightingDirection       = 0x01
+)
+
+// EncodeLighting encodes command 6. mode is 0..7 or 15 (always on), color is
+// 0xRRGGBB, brightnessSpeed is the opaque brightness/speed byte and direction
+// is the opaque direction byte. The Windows application sends the current
+// always-on colour with every mode; the firmware ignores that colour while an
+// effect mode is selected (verified read-back).
+func EncodeLighting(mode int, color uint32, brightnessSpeed, direction byte, seq func() byte) []byte {
+	o := []byte{
+		cmdLighting, seq(), 1,
+		LightingSchemeByte, byte(mode), brightnessSpeed, direction,
+		byte(color >> 16), byte(color >> 8), byte(color),
+	}
+	return SetChecksum(pad(o, 30, 0))
 }
 
 // EncodeReset is the protocol's factory reset. It is intentionally not exposed
 // by the Linux application's current UI/workflow.
 func EncodeReset(seq func() byte) []byte {
-	return SetChecksum(pad([]byte{cmdReset, seq(), 1, 255}, 30, 0xFF))
+	// Captured Windows application reset: body 0xFF, rest padded with 0x00.
+	return SetChecksum(pad([]byte{cmdReset, seq(), 1, 255}, 30, 0))
 }
 
 func b2u(b bool) byte {

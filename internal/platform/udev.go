@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// UdevStatus reports whether a rule granting the active session access to a
-// target 04f3 HID raw node appears to be installed.
+// UdevStatus reports whether a rule granting access to a target 04f3 HID raw
+// node appears to be installed.
 type UdevStatus struct {
 	Installed bool     `json:"installed"`
 	Sources   []string `json:"sources"`
@@ -17,8 +17,8 @@ type UdevStatus struct {
 
 // CheckUdev inspects the standard rule directories. A rule qualifies when an
 // active hidraw line mentions VID 04f3, a supported SM809 Pro product ID (or a
-// broad vendor-only filter) and grants uaccess or world access. The
-// application does not require its own filename.
+// broad vendor-only filter) and grants access with MODE="0666"/"0660" or the
+// uaccess tag. The application does not require its own filename.
 func CheckUdev() UdevStatus {
 	st := UdevStatus{Dirs: UdevRuleDirs()}
 	for _, dir := range st.Dirs {
@@ -46,15 +46,15 @@ func CheckUdev() UdevStatus {
 		}
 	}
 	if st.Installed {
-		st.Advice = "A hidraw access rule for 04f3 SM809 Pro identities appears to be installed. If access is still denied, run: sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=hidraw, then unplug and reconnect the mouse. For Bluetooth, also reconnect the mouse's Bluetooth pairing."
+		st.Advice = "A hidraw access rule for 04f3 SM809 Pro identities appears to be installed. If access is still denied, run: sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=hidraw && sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3, then unplug and reconnect the mouse. For Bluetooth, also reconnect the mouse's Bluetooth pairing."
 	} else {
-		st.Advice = "No hidraw access rule for the supported SM809 Pro identities was found. Install the bundled 70-solakaka-sm809pro.rules (or packaging/install-udev.sh), reload udev, then unplug and reconnect the mouse. The application never runs as root."
+		st.Advice = "No hidraw access rule for the supported SM809 Pro identities was found. Install the bundled 70-solakaka-sm809pro.rules (or packaging/install-udev.sh), which covers the USB and HIDRAW nodes, reload udev, then unplug and reconnect the mouse. The application never runs as root."
 	}
 	return st
 }
 
 func ruleGrantsAccess(text string) bool {
-	targets := []string{"026e", "026f", "026d", "809e", "809f", "809d"}
+	targets := []string{"809e", "809f", "809d"}
 	for _, line := range strings.Split(text, "\n") {
 		l := strings.ToLower(strings.TrimSpace(line))
 		if l == "" || strings.HasPrefix(l, "#") {

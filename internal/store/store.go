@@ -20,9 +20,12 @@ import (
 )
 
 const (
-	SchemaVersion       = 1
+	// Schema 2 adds the 18-button SM809 Pro layout and the captured lighting
+	// colour/brightness-speed/direction fields. Schema 1 files are migrated on
+	// load, import and backup restore.
+	SchemaVersion       = 2
 	ProfileExportFormat = "solakaka-sm809pro-profile"
-	ProfileExportSchema = 1
+	ProfileExportSchema = 2
 	MaxBackups          = 30
 	MaxNameRunes        = 80
 )
@@ -192,8 +195,8 @@ func validateProfile(p *Profile) error {
 }
 
 func validateData(d *Data) error {
-	if d.SchemaVersion != SchemaVersion {
-		return fmt.Errorf("unsupported schema version %d (this build supports %d)", d.SchemaVersion, SchemaVersion)
+	if err := migrateData(d); err != nil {
+		return err
 	}
 	if len(d.Profiles) == 0 {
 		return errors.New("store contains no profiles")
@@ -226,6 +229,38 @@ func validateData(d *Data) error {
 	}
 	if d.Settings.LastSequence < 1 || d.Settings.LastSequence > 255 {
 		d.Settings.LastSequence = 1
+	}
+	return nil
+}
+
+// migrateProfile fills fields that older schemas could not contain. Buttons
+// 17 and 18 did not exist in schema 1; they are filled with the captured
+// defaults. Lighting modes 8/9/10 (the web-driver red/green/blue aliases) are
+// converted to the Windows-application Always-on mode 15 with that colour.
+func migrateProfile(p *Profile, legacyButtons bool) {
+	if !legacyButtons {
+		return
+	}
+	defs := sm809pro.DefaultButtons()
+	for i := 16; i < len(p.Buttons); i++ {
+		if p.Buttons[i].Kind == "" && p.Buttons[i].Code == [3]int{} {
+			p.Buttons[i] = defs[i]
+		}
+	}
+	p.Lighting = sm809pro.MigrateLighting(p.Lighting)
+}
+
+func migrateData(d *Data) error {
+	switch d.SchemaVersion {
+	case 1:
+		for i := range d.Profiles {
+			migrateProfile(&d.Profiles[i], true)
+		}
+		d.SchemaVersion = SchemaVersion
+	case SchemaVersion:
+		// Already current; do not reinterpret valid zero lighting bytes.
+	default:
+		return fmt.Errorf("unsupported schema version %d (this build supports 1 and %d)", d.SchemaVersion, SchemaVersion)
 	}
 	return nil
 }
@@ -504,9 +539,10 @@ func (s *Store) Import(raw []byte) (Profile, error) {
 	if in.Format != ProfileExportFormat {
 		return Profile{}, fmt.Errorf("store: unsupported import format %q", in.Format)
 	}
-	if in.SchemaVersion != ProfileExportSchema {
+	if in.SchemaVersion != 1 && in.SchemaVersion != ProfileExportSchema {
 		return Profile{}, fmt.Errorf("store: unsupported import schema version %d", in.SchemaVersion)
 	}
+	migrateProfile(&in.Profile, in.SchemaVersion == 1)
 	if err := validateProfile(&in.Profile); err != nil {
 		return Profile{}, fmt.Errorf("store: imported profile: %w", err)
 	}

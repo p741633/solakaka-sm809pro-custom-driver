@@ -18,18 +18,49 @@ Install the udev rule once:
 sudo ./packaging/install-udev.sh
 ```
 
-The installer writes `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, reloads
-the udev rules and triggers hidraw/04f3 USB devices. It grants hidraw access to
-the active local desktop session through `TAG+="uaccess"` for these identities:
+The installer writes `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, creating
+the destination directory if needed. It replaces that file atomically, so
+repeated runs never append duplicate rules. It then reloads the udev rules and
+triggers both the `hidraw` subsystem and 04f3 USB devices. The installed file
+contains explicit rules for both the USB device nodes and the HIDRAW nodes,
+setting `MODE="0666"` on the matching nodes for these identities:
 
 | Mode | VID:PID |
 |---|---|
-| Wired USB | `04f3:809e` and reference `04f3:026e` |
-| 2.4 GHz dongle | `04f3:809f` and reference `04f3:026f` |
-| Bluetooth | `04f3:809d` and reference `04f3:026d` |
+| Wired USB | `04f3:809e` (verified) |
+| 2.4 GHz dongle | `04f3:809f` |
+| Bluetooth | `04f3:809d` (identified but not configurable) |
 
-Unplug and reconnect the mouse after installing or changing the rule. For
-Bluetooth, disconnect and reconnect the pairing.
+Unplug and reconnect the mouse after installing or changing the rule. Bluetooth
+configuration is out of scope; the rule only lets the application identify a
+paired device and explain that the write gate is closed.
+
+### Verify device permissions
+
+With the mouse connected, list the USB and HIDRAW device nodes:
+
+```bash
+ls -l /dev/bus/usb/*/*
+ls -l /dev/hidraw*
+```
+
+The matching nodes should show permissions equivalent to `crw-rw-rw-`. The
+bus, device and hidraw numbers depend on the connected mode, so use the actual
+paths shown by `ls` in the checks below (replace `BBB/DDD` and `X`):
+
+```bash
+test -r /dev/bus/usb/BBB/DDD && echo "USB Read: OK" || echo "USB Read: DENIED"
+test -w /dev/bus/usb/BBB/DDD && echo "USB Write: OK" || echo "USB Write: DENIED"
+
+test -r /dev/hidrawX && echo "HIDRAW Read: OK" || echo "HIDRAW Read: DENIED"
+test -w /dev/hidrawX && echo "HIDRAW Write: OK" || echo "HIDRAW Write: DENIED"
+```
+
+Run these checks as the normal desktop user, not with `sudo`, because that is
+the context in which the GUI runs. The rules grant access to exactly the three
+listed VID/PID pairs; they do not add a vendor-wide rule. Static checks in this
+repository validate the rule file and installer, but physical device access
+must be verified on a machine with the mouse attached.
 
 Then run as your normal desktop user:
 
@@ -55,16 +86,20 @@ The package installs:
 - `/usr/lib/udev/rules.d/70-solakaka-sm809pro.rules`
 - README, docs, licence and third-party notices
 
-After installing or upgrading, unplug/reconnect the mouse so the hidraw ACL is
-applied. Run the GUI as a normal user. If the udev rule was installed while the
-mouse was connected, it may be necessary to run:
+After installing or upgrading, unplug/reconnect the mouse so the new node modes
+are applied. The package install hook attempts to reload and trigger udev; the
+following commands do the same manually. Run the GUI as a normal user. If the
+udev rule was installed while the mouse was connected, it may be necessary to
+run:
 
 ```bash
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
+sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 ```
 
-For Bluetooth, reconnect the pairing.
+For Bluetooth, reconnect the pairing if you only need the device to be
+identified; it is not configurable over Bluetooth.
 
 ## Per-user launcher
 
@@ -95,7 +130,7 @@ The launcher is a convenience; it does not install the udev rule.
 ./solakaka-sm809pro --mock           # explicit demo; no hardware access
 ./solakaka-sm809pro --serve          # loopback UI without native window
 ./solakaka-sm809pro --diagnostics    # read-only JSON diagnostic report
-./solakaka-sm809pro --probe-status   # one read-only feature-report 5 poll
+./solakaka-sm809pro --probe-status   # one read-only status read (input report 4)
 ./solakaka-sm809pro --version
 ./solakaka-sm809pro --help
 ```
@@ -174,10 +209,12 @@ Application data under the XDG paths above is not deleted automatically.
 If the Device page reports `permission-denied`:
 
 1. confirm the udev rule is installed and contains the mouse's current PID;
-2. reload udev and trigger hidraw;
-3. unplug/reconnect the mouse (or reconnect Bluetooth);
-4. verify the user is in the active local session and not running the GUI via
-   `sudo`.
+2. reload udev and trigger both hidraw and 04f3 USB devices;
+3. unplug/reconnect the mouse (for Bluetooth identification, reconnect the
+   pairing; configuration remains unavailable);
+4. check `/dev/bus/usb/*/*` and `/dev/hidraw*` for `crw-rw-rw-` as the desktop
+   user (see [Verify device permissions](#verify-device-permissions)), and
+   verify the user is not running the GUI via `sudo`.
 
 The application never detaches kernel drivers or invokes `sudo` itself. See
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

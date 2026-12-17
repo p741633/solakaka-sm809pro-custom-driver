@@ -56,7 +56,13 @@ func cmp(t *testing.T, name string, got, want [][]byte) {
 	}
 }
 
-func TestEncodersMatchReference(t *testing.T) {
+// The macro commands are not present in the supplied Windows captures. They
+// remain covered by the web-driver reference fixtures. The reference's
+// keys/DPI/lighting/power/sensor/LOD fixtures describe a different packet
+// layout (16 buttons, 0xFF padding, mode-only lighting and a 4-byte command
+// 5); they are not asserted for the SM809 Pro. usbpcap_test.go compares those
+// encoders byte for byte with the Windows captures.
+func TestMacroAndUncapturedReferenceCommands(t *testing.T) {
 	ref := loadRef(t)
 	s := &seqGen{v: 1}
 	seq := s.next
@@ -88,56 +94,8 @@ func TestEncodersMatchReference(t *testing.T) {
 	got = append(got, EncodeMacroUpload(16, long, seq)...)
 	cmp(t, "macro_btn16_long", got, refPackets(t, ref, "macro_btn16_long"))
 
-	want := refPackets(t, ref, "reset")[0]
-	gotReset := EncodeReset(seq)
-	w := append([]byte{}, want[:3]...)
-	w = append(w, 255)
-	for len(w) < 30 {
-		w = append(w, 255)
-	}
-	w = SetChecksum(w)
-	if fmt.Sprint(gotReset) != fmt.Sprint(w) || gotReset[1] != want[1] {
-		t.Errorf("reset: got %v want %v", gotReset, w)
-	}
-
-	colors := [8]uint32{0xea5e56, 0x0066ff, 0x32aa70, 0xf59c25, 0x00dde4, 0xb500ec, 0xff6b6b, 0x4ecdc4}
-	for _, c := range []struct {
-		sensor, cnt, cur int
-		lv               []int
-	}{
-		{17, 6, 2, []int{400, 800, 1600, 3200, 6400, 24000}},
-		{149, 4, 3, []int{400, 850, 1650, 26000}},
-		{17, 3, 0, []int{1200, 1600, 2400}},
-	} {
-		name := fmt.Sprintf("dpi_%d_%d_%d", c.sensor, c.cnt, c.cur)
-		got := [][]byte{
-			EncodeDPI(2, c.lv, c.cnt, c.cur, c.sensor, seq),
-			EncodeDPI(18, c.lv, c.cnt, c.cur, c.sensor, seq),
-			EncodeDPIColors(colors, seq),
-		}
-		cmp(t, name, got, refPackets(t, ref, name))
-	}
-
-	var codes [NumButtons]KeyCode
-	src := [][]byte{{16, 1, 0}, {16, 2, 0}, {16, 4, 0}, {16, 16, 0}, {16, 8, 0}, {64, 1, 0}, {112, 8, 7}, {112, 0, 31}, {48, 16, 2}, {128, 148, 1}, {96, 4, 0}, {16, 1, 0}, {16, 2, 0}, nil, {64, 2, 0}, {144, 0x2c, 0}}
-	for i, c := range src {
-		if c != nil {
-			codes[i] = KeyCode{c[0], c[1], c[2]}
-		}
-	}
-	cmp(t, "keys16", EncodeKeys(codes, seq), refPackets(t, ref, "keys16"))
-
-	cmp(t, "rate", [][]byte{EncodePollRate(4, seq)}, refPackets(t, ref, "rate"))
-	cmp(t, "lod", [][]byte{EncodeLOD(1, seq)}, refPackets(t, ref, "lod"))
-	cmp(t, "power", [][]byte{EncodePower(7, true, false, seq)}, refPackets(t, ref, "power"))
-	cmp(t, "sensor", [][]byte{EncodeSensor(false, true, true, seq)}, refPackets(t, ref, "sensor"))
-	cmp(t, "light9", [][]byte{EncodeLighting(9, seq)}, refPackets(t, ref, "light9"))
-
-	var fin int
-	_ = json.Unmarshal(ref["finalSeq"], &fin)
-	if s.v != fin {
-		t.Errorf("sequence counter %d, web driver ended at %d", s.v, fin)
-	}
+	rate := refPackets(t, ref, "rate")
+	cmp(t, "rate", [][]byte{EncodePollRate(4, func() byte { return rate[0][1] })}, rate)
 }
 
 func TestMacroButtonCode(t *testing.T) {
@@ -153,11 +111,11 @@ func TestMacroButtonCode(t *testing.T) {
 }
 
 func TestPlausibleStatus(t *testing.T) {
-	ok := []byte{4, 1, 3, 2, 80, 0, 9, 0, 1, 0x11}
+	ok := []byte{4, 1, 3, 2, 80, 0, 15, 0, 1, 0x11}
 	if !PlausibleStatus(ok) {
 		t.Fatal("real status rejected")
 	}
-	offline := []byte{4, 0, 3, 2, 80, 0, 9, 0, 1, 0x11}
+	offline := []byte{4, 0, 3, 2, 80, 0, 15, 0, 1, 0x11}
 	if !PlausibleStatus(offline) {
 		t.Fatal("offline status rejected")
 	}

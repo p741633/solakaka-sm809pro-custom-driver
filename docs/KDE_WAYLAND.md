@@ -56,8 +56,10 @@ application.
 | Window class | `StartupWMClass=Solakaka-sm809pro` |
 
 The KWin API is queried with the selected mouse's current VID:PID (for example
-`04f3:809e` on the wired connection or `04f3:809d` on Bluetooth), not with the old Holtek
-identity. If KWin exposes more than one matching pointer and cannot identify a
+`04f3:809e` on the wired connection or `04f3:809f` through the 2.4 GHz
+receiver), not with the old Holtek identity. Bluetooth is identified but not
+configurable, so it is not a normal pointer-configuration path. If KWin
+exposes more than one matching pointer and cannot identify a
 unique one, the app refuses to guess. If the pointer mode changes, the next
 read uses the new mode's VID:PID.
 
@@ -82,10 +84,12 @@ the real desktop.
 
 ## Permissions and session
 
-The bundled udev rule uses `TAG+="uaccess"`, the logind/freedesktop mechanism
-that grants the active seat user access to the specific hidraw node. It does
-not set world-writable mode and the GUI never invokes `sudo`. See
-[INSTALLATION.md](INSTALLATION.md) for the commands and
+The bundled udev rule sets `MODE="0666"` on the specific USB device nodes and
+HIDRAW nodes of the three supported identities, so the normal desktop user can
+open them without the GUI invoking `sudo`. The rules match only those exact
+VID/PID pairs and do not add a vendor-wide rule. See
+[INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the permission
+checks, [INSTALLATION.md](INSTALLATION.md) for the commands, and
 [`packaging/udev/70-solakaka-sm809pro.rules`](../packaging/udev/70-solakaka-sm809pro.rules).
 
 The GUI refuses to run as root. The udev rule is installed separately with
@@ -112,4 +116,6 @@ reports `permission-denied` and the per-node access state.
 - The device gate requires the HID descriptor and live status on every write.
 - Memory reads are read-only, wired-only and use only zero-write-length IAP
   requests.
-- Firmware flashing, bootloader entry and factory reset are not implemented.
+- Firmware flashing and bootloader entry are not implemented. Factory reset
+  is implemented as an explicit, confirmed Device-page action. Bluetooth
+  configuration is out of scope.

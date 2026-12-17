@@ -47,7 +47,7 @@ func (f *fakeBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	return Verification{
 		Compatibility: Compatibility{
 			State: state, Detail: "fake verification", CheckedAt: time.Now().UTC(),
-			IAPAvailable: f.iapAvail, CommandNode: "cmd", StatusNode: "status",
+			IAPAvailable: f.iapAvail, ProtocolSupported: true, CommandNode: "cmd", StatusNode: "status",
 		},
 		Status: &st,
 	}
@@ -321,5 +321,74 @@ func TestModeSwitchReselectsTheNewSingleConnection(t *testing.T) {
 	}
 	if f.verifyCalls != 2 || f.applyCalls != 0 {
 		t.Fatalf("calls after switch: verify=%d apply=%d", f.verifyCalls, f.applyCalls)
+	}
+}
+
+func TestProtocolVariantGateKeepsUnimplementedLayoutsReadOnly(t *testing.T) {
+	for _, pid := range []uint16{0x809E, 0x809F} {
+		id, ok := sm809pro.LookupIdentity(sm809pro.VendorID, pid)
+		if !ok || !id.ProtocolSupported() {
+			t.Fatalf("identity %04x = %+v, supported=%v", pid, id, id.ProtocolSupported())
+		}
+	}
+	bt, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x809D)
+	if !ok {
+		t.Fatal("Bluetooth identity is not listed for identification")
+	}
+	if bt.ProtocolSupported() {
+		t.Fatalf("Bluetooth identity claims configuration support: %+v", bt)
+	}
+	st := sm809pro.Status{Valid: true, Link: true}
+	gate, detail := writeGate(Compatibility{
+		State: "verified", ProtocolSupported: false,
+		ProtocolDetail: "the packet layout for this identity is not implemented",
+	}, st, true, false)
+	if gate != "protocol-unsupported" || detail == "" {
+		t.Fatalf("unimplemented layout gate = %q (%q)", gate, detail)
+	}
+	gate, _ = writeGate(Compatibility{State: "verified", ProtocolSupported: true}, st, true, false)
+	if gate != "ready" {
+		t.Fatalf("supported gate = %q", gate)
+	}
+}
+
+func TestModeCapabilitiesExposeTheWirelessEvidenceBoundary(t *testing.T) {
+	byMode := map[string]ModeCapability{}
+	for _, mc := range ModeCapabilities() {
+		byMode[mc.Mode] = mc
+	}
+	wireless, ok := byMode[string(sm809pro.ModeWireless)]
+	if !ok {
+		t.Fatal("mode capability matrix has no wireless entry")
+	}
+	if len(wireless.VerifiedGroups) != 4 ||
+		wireless.VerifiedGroups[0] != sm809pro.GroupDPI ||
+		wireless.VerifiedGroups[1] != sm809pro.GroupPoll ||
+		wireless.VerifiedGroups[2] != sm809pro.GroupLOD ||
+		wireless.VerifiedGroups[3] != sm809pro.GroupLight {
+		t.Fatalf("wireless verified groups = %v", wireless.VerifiedGroups)
+	}
+	for _, unverified := range wireless.UnverifiedGroups {
+		if unverified == sm809pro.GroupDPI || unverified == sm809pro.GroupPoll ||
+			unverified == sm809pro.GroupLOD || unverified == sm809pro.GroupLight {
+			t.Fatalf("captured wireless group %s listed as unverified", unverified)
+		}
+	}
+	if len(wireless.UnverifiedGroups)+len(wireless.VerifiedGroups) != len(sm809pro.AllGroups) {
+		t.Fatalf("wireless evidence lists do not cover all groups: %v / %v", wireless.VerifiedGroups, wireless.UnverifiedGroups)
+	}
+	wired := byMode[string(sm809pro.ModeWired)]
+	if len(wired.VerifiedGroups) != len(sm809pro.AllGroups) || len(wired.UnverifiedGroups) != 0 {
+		t.Fatalf("wired evidence lists = %v / %v", wired.VerifiedGroups, wired.UnverifiedGroups)
+	}
+	bluetooth := byMode[string(sm809pro.ModeBluetooth)]
+	if len(bluetooth.VerifiedGroups) != 0 {
+		t.Fatalf("Bluetooth claims verified groups: %v", bluetooth.VerifiedGroups)
+	}
+	if bluetooth.KeyMapping || bluetooth.DPI || bluetooth.PollingRate || bluetooth.Lighting || bluetooth.Macros {
+		t.Fatalf("Bluetooth claims configuration capabilities: %+v", bluetooth)
+	}
+	if wireless.MemoryRead {
+		t.Fatal("wireless mode claims the wired memory-read channel")
 	}
 }

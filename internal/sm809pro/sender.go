@@ -19,6 +19,36 @@ type Transport interface {
 // (byte 1 of feature report 6 equal to 1) after the retries.
 var ErrNoAck = errors.New("the mouse did not acknowledge the command")
 
+// ParseCommandAck validates the firmware acknowledgement for a command. Every
+// captured SET_REPORT(6) completion (USBPcap 01-73, both wired and receiver)
+// returns exactly the 32-byte feature report
+//
+//	06 01 00 ... 00
+//
+// so a short or oversized response, a different report ID, a non-1 ack byte or
+// unexpected non-zero payload bytes are not accepted as a valid acknowledgement.
+func ParseCommandAck(raw []byte) error {
+	if len(raw) != CommandReportLen {
+		return fmt.Errorf("%w: acknowledgement length %d bytes, want %d",
+			ErrNoAck, len(raw), CommandReportLen)
+	}
+	if raw[0] != CommandReportID {
+		return fmt.Errorf("%w: acknowledgement report ID 0x%02x, want 0x%02x",
+			ErrNoAck, raw[0], CommandReportID)
+	}
+	if raw[1] != 1 {
+		return fmt.Errorf("%w: acknowledgement status byte 0x%02x, want 0x01",
+			ErrNoAck, raw[1])
+	}
+	for i := 2; i < len(raw); i++ {
+		if raw[i] != 0 {
+			return fmt.Errorf("%w: unexpected acknowledgement payload byte %d = 0x%02x",
+				ErrNoAck, i, raw[i])
+		}
+	}
+	return nil
+}
+
 // SendCommand sends one command packet and waits for the firmware
 // acknowledgement. Retries resend the identical packet with the identical
 // sequence number; the firmware ignores a command whose sequence equals the
@@ -63,18 +93,11 @@ func SendCommandTimed(ctx context.Context, t Transport, packet []byte, base, ste
 			last = err
 			continue
 		}
-		if len(resp) < 2 {
-			last = fmt.Errorf("%w: short acknowledgement (%d bytes)", ErrNoAck, len(resp))
+		if err := ParseCommandAck(resp); err != nil {
+			last = err
 			continue
 		}
-		if resp[0] != CommandReportID {
-			last = fmt.Errorf("%w: acknowledgement report ID 0x%02x", ErrNoAck, resp[0])
-			continue
-		}
-		if resp[1] == 1 {
-			return nil
-		}
-		last = ErrNoAck
+		return nil
 	}
 	if last == nil {
 		last = ErrNoAck

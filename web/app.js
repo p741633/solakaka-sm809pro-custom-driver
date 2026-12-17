@@ -239,10 +239,10 @@ function consumerName(usage) {
 }
 function mouseActionName(bits) {
   if (!bits) return 'No mouse button';
-  const names = { 1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Back', 16: 'Forward' };
+  const names = { 1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Back', 16: 'Forward', 32: 'Wheel up', 64: 'Wheel down' };
   if (names[bits]) return names[bits];
   const parts = [];
-  for (const v of [1, 2, 4, 8, 16]) if (bits & v) parts.push(names[v]);
+  for (const v of [1, 2, 4, 8, 16, 32, 64]) if (bits & v) parts.push(names[v]);
   return parts.length ? parts.join('+') : ('Mouse action 0x' + Number(bits).toString(16).toUpperCase());
 }
 function comboLabel(mods, usage) {
@@ -289,6 +289,7 @@ function gateLabel(g) {
     case 'permission-denied': return 'Permission denied';
     case 'node-missing': return 'Node missing';
     case 'incompatible': return 'Incompatible';
+    case 'protocol-unsupported': return 'Unsupported variant';
     case 'verification-failed': return 'Verification failed';
     case 'not-verified': return 'Not verified';
     case 'status-pending': return 'Status pending';
@@ -301,8 +302,24 @@ function gateLabel(g) {
 function gateClass(g) {
   if (g === 'ready') return 'ok';
   if (g === 'mock') return 'info';
-  if (g === 'permission-denied' || g === 'incompatible') return 'bad';
+  if (g === 'permission-denied' || g === 'incompatible' || g === 'protocol-unsupported') return 'bad';
   return 'warn';
+}
+function gateMessage(g) {
+  switch (g) {
+    case 'ready': return 'The mouse is ready for configuration.';
+    case 'mock': return 'Demo mode is active; no hardware is being accessed.';
+    case 'permission-denied': return 'This user cannot access the mouse. Install the udev rule and reconnect it.';
+    case 'device-offline': return 'The mouse is not responding. Move it or reconnect the cable.';
+    case 'device-disconnected': return 'The mouse was disconnected. Reconnect it and refresh.';
+    case 'status-pending': return 'Waiting for the mouse to report its status.';
+    case 'incompatible': return 'This device is not a supported SM809 Pro.';
+    case 'protocol-unsupported': return 'This mouse version cannot be configured by this application. Detection and status reading still work.';
+    case 'verification-failed': return 'Communication verification failed. Reconnect the mouse and try again.';
+    case 'not-verified': return 'Click Verify communication to check the mouse.';
+    case 'no-selection': return 'Select a mouse first.';
+    default: return 'The mouse is not ready.';
+  }
 }
 
 function adoptActive() {
@@ -311,11 +328,12 @@ function adoptActive() {
   draft = clone(p);
   if (!Array.isArray(draft.macros)) draft.macros = [];
   if (!Array.isArray(draft.buttons)) draft.buttons = [];
-  for (let i = 0; i < 16; i++) {
+  const total = (S && S.defaultButtons && S.defaultButtons.length) || 18;
+  for (let i = 0; i < total; i++) {
     if (!draft.buttons[i] || !Array.isArray(draft.buttons[i].code)) draft.buttons[i] = { kind: 'special', code: [96, 0, 0] };
   }
   dirty = false;
-  if (!Number.isInteger(selButton) || selButton < 0 || selButton > 15) selButton = defaultSelectableButton();
+  if (!Number.isInteger(selButton) || selButton < 0 || selButton >= total) selButton = defaultSelectableButton();
   if (!S.actions || !S.actions.some(g => g.id === selGroup)) selGroup = 'mouse';
   lastDeviceRefreshSig = '';
 }
@@ -406,30 +424,30 @@ function friendlyError(e) {
     case 'permission-denied':
     case 'node-missing': return 'The mouse cannot be accessed. Install the SM809 Pro udev rule and reconnect it.';
     case 'device-disconnected': return 'The mouse is disconnected.';
-    case 'write-gate-closed': return msg || 'The mouse is not ready. Check the connection and try again.';
-    case 'not-acknowledged': return msg || 'The mouse did not acknowledge the command; no confirmation was received.';
-    case 'write-partial': return msg || 'Some command groups were acknowledged, but a later group failed.';
-    case 'write-not-sent': return msg || 'The settings could not be sent to the mouse.';
-    case 'invalid-groups': return msg || 'No valid command groups were selected.';
+    case 'write-gate-closed': return gateMessage(gate());
+    case 'not-acknowledged': return 'The mouse did not confirm the change.';
+    case 'write-partial': return 'Some settings were confirmed, but a later step failed.';
+    case 'write-not-sent': return 'The settings could not be sent to the mouse.';
+    case 'invalid-groups': return 'No settings were selected.';
     case 'invalid-config': return msg || 'Some settings are not valid for this connection.';
     case 'no-selected-device': return 'Select a mouse first.';
     case 'device-not-present': return 'That mouse is no longer connected.';
     case 'scan-failed': return 'The device list could not be refreshed.';
     case 'not-active-profile': return 'Select that profile before applying it.';
     case 'interface-busy': return 'The mouse is busy in another application. Close it and try again.';
-    case 'wired-required': return msg || 'This read-only operation is available over wired USB only.';
-    case 'readback-unavailable': return msg || 'The wired read-only memory channel is not available on this device.';
-    case 'memory-read-failed': return msg || 'The read-only settings memory read failed.';
-    case 'memory-decode-failed': return msg || 'The flash read completed, but its contents could not be decoded into a safe profile.';
-    case 'status-read-failed': return msg || 'The read-only status poll failed.';
+    case 'wired-required': return 'Reading settings is available over the USB cable only.';
+    case 'readback-unavailable': return 'Reading settings from this mouse is not available.';
+    case 'memory-read-failed': return 'The mouse settings could not be read.';
+    case 'memory-decode-failed': return 'The mouse settings were read, but could not be used safely.';
+    case 'status-read-failed': return 'The mouse status could not be read.';
     case 'status-pending': return msg || 'A valid status report is required first.';
     case 'mock-mode': return 'This action is unavailable in demo mode.';
     case 'os-settings-unavailable': return 'KDE pointer settings are not available in this session.';
     case 'os-settings-failed': return 'The KDE pointer settings could not be changed.';
     case 'invalid-os-setting': return 'One of the pointer values is out of range.';
-    case 'sequence-mismatch': return 'Internal sequence check failed; no packet was sent.';
-    case 'nothing-to-send': return 'There were no packets to send.';
-    case 'backup-failed': return msg || 'The local safety backup could not be written; no packet was sent.';
+    case 'sequence-mismatch': return 'The change was not sent.';
+    case 'nothing-to-send': return 'There were no changes to send.';
+    case 'backup-failed': return 'The local backup could not be written; nothing was sent.';
     case 'unsafe-table': return 'The settings are not valid for safety validation.';
     default: break;
   }
@@ -460,9 +478,18 @@ async function applyProfileGroups(groups, opts = {}) {
     });
     busy = false;
     await reloadAll(true);
-    if (res.state === 'no-changes') toast(res.message);
+    if (res.state === 'no-changes') toast('No changes were sent: these settings are already recorded as applied. Apply again to force a rewrite.');
     else if (res.mock) toast('Demo: simulated configuration transfer (no hardware addressed)');
-    else toast(res.message);
+    else {
+      let msg = 'The mouse confirmed the settings.';
+      if (res.skippedGroups && res.skippedGroups.length) msg += ' Settings already up to date were skipped.';
+      if (res.unverifiedGroups && res.unverifiedGroups.length) {
+        const labels = res.unverifiedGroups.map(k => (S.groupLabels && S.groupLabels[k]) || k).join(', ');
+        msg += ' Not yet verified on this connection: ' + labels + '.';
+      }
+      if (res.recordSaved === false) msg += ' The app could not save its own record of the change.';
+      toast(msg);
+    }
     return res;
   } catch (e) {
     busy = false;
@@ -477,9 +504,17 @@ async function applyProfileGroups(groups, opts = {}) {
 }
 
 function showApplyFailure(e) {
-  modal(`<h2>Settings not fully acknowledged</h2>
+  modal(`<h2>Settings not fully confirmed</h2>
     <p class="modal-text">${esc(friendlyError(e))}</p>
-    <div class="alert warn">A completed USB transfer or a firmware acknowledgement is not a verified flash write. If a group failed part way through, its mouse state is unknown. Reconnect the mouse and apply the remaining groups again.</div>
+    <div class="alert warn">If a step failed part way through, the mouse's state for that setting is unknown. Reconnect the mouse and apply again. The mouse's confirmation does not prove that a setting survives a reconnect.</div>
+    <div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
+    box => box.querySelector('[data-r=close]').onclick = closeModal);
+}
+
+function showResetFailure(e) {
+  modal(`<h2>Factory reset not confirmed</h2>
+    <p class="modal-text">${esc(e && e.message ? e.message : friendlyError(e))}</p>
+    <div class="alert warn">The mouse may or may not have restored its factory defaults. The application already cleared its per-device record. Reconnect the mouse and verify it before applying settings again.</div>
     <div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
     box => box.querySelector('[data-r=close]').onclick = closeModal);
 }
@@ -563,8 +598,8 @@ function pageMeta() {
     case 'profiles': return { title: 'Profiles', sub: 'Save and switch complete sets of local settings. Switching a profile never writes the mouse.' };
     case 'keys': return { title: 'Keys', sub: 'Select a physical button, then choose its action. Left and Right Click are locked.' };
     case 'performance': return { title: 'Performance', sub: 'DPI, polling rate and sensor settings are stored in the mouse. Pointer settings apply to KDE Plasma.' };
-    case 'lighting': return { title: 'Lighting', sub: 'Choose one of the verified SM809 lighting modes.' };
-    case 'device': return { title: 'Device', sub: 'Connection mode, live status, compatibility evidence and read-only settings memory.' };
+    case 'lighting': return { title: 'Lighting', sub: 'Choose a lighting mode.' };
+    case 'device': return { title: 'Device', sub: 'Connection mode, live status and read-only settings memory.' };
     default: return { title: '', sub: '' };
   }
 }
@@ -720,7 +755,7 @@ function viewProfiles(v) {
     <div class="panel profile-panel">${S.profiles.map(profileRow).join('')}</div>
     <div class="panel">
       <div class="panel-head"><div><h2>Local profiles</h2><p class="hint">A profile is a local set of buttons, macros, DPI, lighting and performance settings. Selecting one never writes the mouse. Use <b>Apply to mouse</b> on a page to request a transfer.</p></div></div>
-      <p class="hint">Unchanged command groups are skipped using the app's own record of acknowledged writes or a read from the mouse. That record is not a live device read and is not proof of flash persistence.</p>
+      <p class="hint">Unchanged settings are skipped using the app's own record of what was sent. That record is not a live read of the mouse.</p>
     </div>
   </div>`;
   v.querySelectorAll('[data-prof]').forEach(b => b.onclick = async () => {
@@ -939,8 +974,8 @@ function openSettingsModal() {
     <div class="modal-section">
       <h3>About</h3>
       <p><b>SOLAKAKA SM809 Pro Control</b> <span class="muted">version ${esc(S.version || '')}</span></p>
-      <p class="hint">Native GTK/WebKitGTK front end with a token-protected local API. Configuration writes are explicit and acknowledged; the application never runs as root and never detaches unrelated kernel drivers.</p>
-      <p class="hint">The reference protocols document 04f3:026e/f/d. This physical mouse reports 04f3:809e/f/d. Both groups require the HID descriptor and live status gate before writes.</p>
+      <p class="hint">Native Linux front end. Configuration changes are explicit and confirmed by the mouse; the application never runs as root and does not take over other USB devices.</p>
+      <p class="hint">Configuration is supported over wired USB and the 2.4 GHz receiver. Bluetooth is not configurable: the vendor software does not customize the mouse over Bluetooth.</p>
     </div>
     <div class="foot"><button type="button" data-r="close" class="primary">Close</button></div>`,
     box => {
@@ -1016,7 +1051,7 @@ async function pickTextFile(title) {
 
 function physicalOrder() {
   const pbs = (S && Array.isArray(S.physicalButtons)) ? S.physicalButtons.slice() : [];
-  if (!pbs.length) return Array.from({ length: 16 }, (_, i) => i + 1);
+  if (!pbs.length) return Array.from({ length: 18 }, (_, i) => i + 1);
   return pbs.sort((a, b) => a.number - b.number).map(pb => pb.number);
 }
 function slotTiles() {
@@ -1090,7 +1125,7 @@ function viewKeys(v) {
   </div>`;
   v.querySelectorAll('[data-slot]').forEach(el => el.onclick = () => {
     const i = +el.dataset.slot;
-    if (!Number.isInteger(i) || i < 0 || i > 15) return;
+    if (!Number.isInteger(i) || i < 0 || i >= activeButtons().length) return;
     selButton = i;
     selGroup = groupForButton(currentButton());
     renderView();
@@ -1131,7 +1166,13 @@ function renderButtonEditor(box) {
   if (b.kind !== 'macro' && buttonLabel(b).startsWith('Unsupported')) {
     h += `<div class="inline-warning">This button has an action this app does not recognize. Choose an action below to replace it.</div>`;
   }
-  h += `<div class="category-tabs">${actionGroups().map(g => `<button type="button" data-group="${esc(g.id)}" class="${g.id === selGroup ? 'on' : ''}">${esc(g.label)}</button>`).join('')}</div><div id="catBody"></div>`;
+  const macroAllowed = number <= 16;
+  if (!macroAllowed && selGroup === 'macro') selGroup = 'mouse';
+  if (!macroAllowed && b.kind === 'macro') {
+    h += `<div class="inline-warning">Hardware macros are not available on buttons 17 and 18. Choose another action to replace this macro.</div>`;
+  }
+  const groups = actionGroups().filter(g => macroAllowed || g.id !== 'macro');
+  h += `<div class="category-tabs">${groups.map(g => `<button type="button" data-group="${esc(g.id)}" class="${g.id === selGroup ? 'on' : ''}">${esc(g.label)}</button>`).join('')}</div><div id="catBody"></div>`;
   box.innerHTML = h;
   box.querySelectorAll('[data-group]').forEach(btn => btn.onclick = () => { selGroup = btn.dataset.group; renderView(); });
   const body = box.querySelector('#catBody');
@@ -1177,7 +1218,7 @@ function renderKeyboardEditor(body, b) {
   const isKey = b.kind === 'key';
   let mods = isKey ? (b.code[1] || 0) : 0;
   let key = isKey ? (b.code[2] || 0) : 0;
-  body.innerHTML = `<p class="hint">Choose a single key and any modifiers held with it. The firmware form is 112, modifiers, HID usage.</p>
+  body.innerHTML = `<p class="hint">Choose a single key and any modifiers held with it.</p>
     <div class="mod-row">${['Ctrl', 'Shift', 'Alt', 'Win'].map((m, k) => `<label class="check"><input type="checkbox" data-mod="${1 << k}" ${mods & (1 << k) ? 'checked' : ''}><span>${m}</span></label>`).join('')}</div>
     <div class="keyboard-row">
       <select id="keySelect" aria-label="Key" style="min-width:220px">${keyboardKeyOptions(key)}</select>
@@ -1207,7 +1248,7 @@ function renderFireEditor(body, b) {
   const interval = isFire ? b.code[1] : 16;
   const count = isFire ? b.code[2] : 2;
   const items = groupItems('fire').filter(a => a.kind === 'fixed');
-  body.innerHTML = `<p class="hint">Rapid fire uses the firmware's 48, interval, count action. Set clicks to 0 to fire while the button is held.</p>
+  body.innerHTML = `<p class="hint">Rapid fire repeats a click. Set clicks to 0 to fire while the button is held.</p>
     <div class="form-row rapidfire-row">
       <label class="field"><span>Interval</span><span class="input-row"><input type="number" id="rfInterval" min="1" max="255" value="${interval}"><span class="unit">ms</span></span></label>
       <label class="field"><span>Clicks</span><input type="number" id="rfCount" min="0" max="255" value="${count}"></label>
@@ -1229,7 +1270,7 @@ function renderFireEditor(body, b) {
 function renderMacroAssignment(body, b) {
   const macros = draft.macros || [];
   const current = b.kind === 'macro' ? b.macroId : '';
-  body.innerHTML = `<p class="hint">Macros are uploaded with the button mapping. A macro needs at least one keyboard/mouse event. Cursor movement is not offered because the stock firmware does not execute it correctly.</p>
+  body.innerHTML = `<p class="hint">Macros are stored on the mouse with the button mapping. A macro needs at least one keyboard or mouse event. Cursor movement is not available.</p>
     <div class="macro-list">${macros.length ? macros.map(m => `<div class="macro-row ${m.id === current ? 'sel' : ''}">
       <div><div class="macro-name">${esc(m.name)}</div><div class="macro-meta">${esc(macroModeLabel(m.executeType))}${m.executeType === 2 ? ' × ' + esc(m.repeatCount) : ''} · ${m.events ? m.events.length : 0} event${m.events && m.events.length === 1 ? '' : 's'}</div></div>
       <div class="row"><button type="button" class="small ${m.id === current ? 'primary' : ''}" data-use-macro="${esc(m.id)}">${m.id === current ? 'Assigned' : 'Assign'}</button><button type="button" class="small" data-edit-macro="${esc(m.id)}">Edit</button></div>
@@ -1266,6 +1307,7 @@ function assignMacro(m) {
   if (!m) return;
   const number = selButton + 1;
   if (lockedForButton(number)) { toast(`Button ${number} is locked and cannot be reassigned.`, true); return; }
+  if (number > 16) { toast('Hardware macros are not available on buttons 17 and 18.', true); return; }
   const entries = clone(activeButtons());
   entries[selButton] = { kind: 'macro', macroId: m.id, code: macroButtonCode(number, m) };
   draft.buttons = entries;
@@ -1391,7 +1433,7 @@ function openMacroEditor(macro, isNew, onSaved) {
         </select></label>
         <label class="field"><span>Repeat count</span><input type="number" id="macRepeat" min="1" max="255" value="${m.repeatCount || 1}" ${m.executeType === 2 ? '' : 'disabled'}></label>
       </div>
-      <p class="hint">Events use the HID keyboard usage (letters, digits, F-keys, navigation), modifier codes 224–231, or mouse buttons 240–244. Delays are 0–4095 ms. Cursor movement is not offered.</p>
+      <p class="hint">Events can be keys, modifier combinations or mouse buttons. Delays are 0–4095 ms. Cursor movement is not available.</p>
       <div class="macro-events" id="macEvents"></div>
       <div class="row">
         <select id="macAddType" aria-label="New event type"><option value="keydown">Key down</option><option value="keyup">Key up</option><option value="delay">Delay</option></select>
@@ -1412,7 +1454,7 @@ function openMacroEditor(macro, isNew, onSaved) {
       const addKey = box.querySelector('#macAddKey');
       const addDelay = box.querySelector('#macAddDelay');
 
-      const updateCount = () => { countBox.textContent = `${m.events.length} of ${S.macroLimits.maxActions} allowed events; estimated firmware data ${m.events.length * 3} of ${S.macroLimits.maxDataBytes} bytes.`; };
+      const updateCount = () => { countBox.textContent = `${m.events.length} of ${S.macroLimits.maxActions} allowed events; estimated mouse memory ${m.events.length * 3} of ${S.macroLimits.maxDataBytes} bytes.`; };
       const renderRows = () => {
         if (!m.events.length) {
           eventsBox.innerHTML = '<div class="macro-empty">No events yet. A macro must contain at least one event.</div>';
@@ -1491,7 +1533,7 @@ function rgbHex(value) {
 function dpiConfig() { return draft && draft.performance && draft.performance.dpi ? draft.performance.dpi : null; }
 function sensorInfo() { return (S && S.state && S.state.sensor) ? S.state.sensor : null; }
 function slidersForDPI(dpi, sensor) {
-  const min = sensor.step * 2;
+  const min = sensor.minDPI || sensor.step * 2;
   const max = sensor.maxDPI;
   const step = sensor.step;
   const count = Math.max(1, Math.min(6, Number(dpi.stageCount) || 1));
@@ -1521,7 +1563,7 @@ function slidersForDPI(dpi, sensor) {
       <div class="dpi-header"><span></span><span>Stage</span><span>DPI</span><span>Indicator</span></div>
       ${rows.join('')}
     </div>
-    <p class="hint">Sensor: <b>${esc(sensor.name)}</b> (type 0x${Number(sensor.id).toString(16).toUpperCase().padStart(2, '0')}). Allowed ${min}–${max} DPI in steps of ${step}. Unused stages are padded by the protocol encoder.</p>`;
+    <p class="hint">Sensor: <b>${esc(sensor.name)}</b> (type 0x${Number(sensor.id).toString(16).toUpperCase().padStart(2, '0')}). Allowed ${min}–${max} DPI in steps of ${step}. Unused stages stay disabled.</p>`;
 }
 
 function pollingHTML() {
@@ -1543,15 +1585,25 @@ function pollingHTML() {
 function sensorSettingsHTML() {
   const p = draft && draft.performance ? draft.performance : null;
   if (!p) return '';
+  const lodValues = (S && Array.isArray(S.lodValues) && S.lodValues.length) ? S.lodValues : [1, 2];
+  const selected = S && S.state && S.state.device ? S.state.device.selected : null;
+  let lodNote = '';
+  if (selected && selected.mode === 'wired') {
+    lodNote = 'The value shown comes from the active local profile. Use Read settings from mouse on the Device page to load the stored LOD from the mouse; the mouse has no LOD status field.';
+  } else if (selected && selected.mode === 'wireless24') {
+    lodNote = 'The value shown comes from the active local profile. The 2.4 GHz receiver accepts LOD writes, but LOD cannot be read back over the dongle, so this value is not a live reading from the mouse.';
+  } else if (selected && selected.mode === 'bluetooth') {
+    lodNote = 'Bluetooth configuration is not supported. Use wired USB or the 2.4 GHz receiver.';
+  }
   return `<section class="panel">
-    <div class="panel-head"><div><h2>Sensor &amp; power</h2><p class="hint">These values use firmware commands, not host driver settings.</p></div></div>
+    <div class="panel-head"><div><h2>Sensor &amp; power</h2><p class="hint">These settings are stored on the mouse.</p></div></div>
     <div class="form-row">
       <label class="field"><span>Lift-off distance</span><select id="lod">
-        <option value="1" ${Number(p.lod) === 1 ? 'selected' : ''}>1 mm</option>
-        <option value="2" ${Number(p.lod) === 2 ? 'selected' : ''}>2 mm</option>
+        ${lodValues.map(mm => `<option value="${Number(mm)}" ${Number(p.lod) === Number(mm) ? 'selected' : ''}>${Number(mm)} mm</option>`).join('')}
       </select></label>
       <label class="field"><span>Sleep after</span><span class="input-row"><input type="number" id="sleepMin" min="1" max="20" value="${Number(p.sleepMinutes) || 20}"><span class="unit">minutes</span></span></label>
     </div>
+    ${lodNote ? `<p class="hint">${esc(lodNote)}</p>` : ''}
     <div class="grid-2" style="margin-top:14px">
       <label class="toggle"><input type="checkbox" id="angleSnap" ${p.angleSnap ? 'checked' : ''}><span class="track"></span><span>Angle snap</span></label>
       <label class="toggle"><input type="checkbox" id="motionSync" ${p.motionSync ? 'checked' : ''}><span class="track"></span><span>Motion sync</span></label>
@@ -1593,7 +1645,7 @@ function performanceOSHTML() {
   const naturalDisabled = d.supportsNaturalScroll ? '' : 'disabled';
   const dcDisabled = dc.available ? '' : 'disabled';
   return `<section class="panel pointer-panel">
-    <div class="panel-head"><div><h2>Pointer</h2><p class="hint">Applied in KDE Plasma, not stored on the mouse. These are host settings, not firmware DPI or polling rate.</p></div></div>
+    <div class="panel-head"><div><h2>Pointer</h2><p class="hint">Applied in KDE Plasma. These host pointer settings are not stored on the mouse.</p></div></div>
     <div class="setting">
       <div class="setting-head"><span>Mouse move speed</span><output id="osAccelValue">${esc(osAccelerationText(d.pointerAcceleration))}</output></div>
       <input type="range" id="osAccel" min="${esc(os.pointerAccelerationMin)}" max="${esc(os.pointerAccelerationMax)}" step="0.01" value="${Number(d.pointerAcceleration || 0).toFixed(2)}" ${accelDisabled} aria-label="Mouse move speed">
@@ -1621,18 +1673,18 @@ function viewPerformance(v) {
   const dpi = dpiConfig();
   const dpiPanel = dpi ? `<section class="panel dpi-panel">
       <div class="panel-head"><div><h2>DPI</h2><p class="hint">Stages, active stage and indicator colors. Values are validated against the sensor reported by the mouse.</p></div></div>
-      ${sensor ? slidersForDPI(dpi, sensor) : '<div class="alert warn">Connect and verify a mouse to load the sensor limits. DPI editing is disabled until a sensor type is known; the application will not assume a PAW3311.</div>'}
+      ${sensor ? slidersForDPI(dpi, sensor) : '<div class="alert warn">Connect and verify a mouse to load the DPI limits. DPI editing is disabled until the sensor is known.</div>'}
     </section>` : '';
   v.innerHTML = `<div class="stack">
     <div class="perf-grid">
       ${dpiPanel}
       <div class="side-stack">${pollingHTML()}${sensorSettingsHTML()}</div>
     </div>
-    <div class="grid-2">${performanceOSHTML()}<div class="panel"><div class="panel-head"><div><h2>Firmware behavior</h2></div></div>
-      <p class="hint">DPI stages use the sensor's step and limits. The encoder sends X and Y tables; the active stage and eight DPI colors are separate command groups. Unchanged groups are skipped using the app's own record.</p>
-      <p class="hint">Key response and the global debounce command are not exposed here. Lift-off distance is the LOD control above. The hidden debounce command is known to the protocol but is not part of this application's safe workflow.</p>
+    <div class="grid-2">${performanceOSHTML()}<div class="panel"><div class="panel-head"><div><h2>Performance notes</h2></div></div>
+      <p class="hint">DPI stages use the sensor's range and step. Indicator colours are separate from the Lighting page.</p>
+      <p class="hint">Lift-off distance is the LOD setting above. Unchanged settings are skipped when applying.</p>
     </div></div>
-    <p class="page-note">Apply sends the performance groups only. The mouse acknowledges commands in feature report 6; acknowledgement is not a flash-persistence test.</p>
+    <p class="page-note">Apply sends performance settings only. This does not change the active profile or other settings.</p>
   </div>`;
   bindPerformance(v);
   if (!osSettings && !osSettingsLoading && !osSettingsError) loadOSSettings();
@@ -1784,22 +1836,27 @@ function viewLighting(v) {
   const l = lightingConfig();
   if (!l) { v.innerHTML = `<div class="panel empty-state">Lighting settings are not available.</div>`; return; }
   const modes = (S && S.lightingModes) ? S.lightingModes : [];
+  const color = rgbHex(l.color || '#00ffff');
+  const alwaysOn = Number(l.mode) === 15;
   v.innerHTML = `<div class="stack">
     <section class="panel lighting-panel">
-      <div class="panel-head"><div><h2>Lighting mode</h2><p class="hint">The SM809 lighting command carries only the mode. Brightness, speed, direction and RGB controls are not in this scheme, so they are not shown.</p></div></div>
-      <div class="light-mode-grid">${modes.map(m => `<button type="button" class="light-option ${Number(l.mode) === m.id ? 'on' : ''}" data-light="${m.id}"><span class="swatch" style="background:${LIGHT_SWATCH[m.id] || '#333'}"></span><span>${esc(m.name)}</span></button>`).join('')}</div>
-      <p class="hint">Mode 0 is Off. Side lighting is controlled by the stock firmware together with the lighting mode.</p>
+      <div class="panel-head"><div><h2>Lighting mode</h2><p class="hint">Choose an effect or Always on. The Always on colour is sent with the lighting mode.</p></div></div>
+      <div class="light-mode-grid">${modes.map(m => `<button type="button" class="light-option ${Number(l.mode) === m.id ? 'on' : ''}" data-light="${m.id}"><span class="swatch" style="background:${m.id === 15 ? color : (LIGHT_SWATCH[m.id] || '#333')}"></span><span>${esc(m.name)}</span></button>`).join('')}</div>
+      <label class="field" style="margin-top:16px;max-width:260px"><span>Always-on colour</span><input type="color" id="lightColor" value="${color}" ${alwaysOn ? '' : 'disabled'}></label>
+      <p class="hint">The colour is applied in Always on mode. Effect modes keep the last stored colour; switch to Always on to change it.</p>
     </section>
-    <div class="grid-2">
-      <div class="panel"><div class="panel-head"><div><h2>Verified behavior</h2></div></div><p class="hint">The reference project verified modes 0–10 through the vendor web driver. DPI indicator colours are separate from lighting controls and are edited on the Performance page.</p></div>
-      <div class="panel"><div class="panel-head"><div><h2>Advanced zones</h2></div></div><p class="hint">Optional lighting-zone control requires a third-party firmware patch. Stock firmware stores but ignores command 10. This application never flashes firmware and does not expose zone writes; a wired memory read only reports whether the known patch signature was found.</p></div>
-    </div>
-    <p class="page-note">Apply sends the lighting command group only. This is an explicit action and does not change the active profile or other settings.</p>
+    <div class="panel"><div class="panel-head"><div><h2>Lighting notes</h2></div></div><p class="hint">DPI indicator colours are separate from the main lighting and are edited on the Performance page. Per-zone lighting is not available.</p></div>
+    <p class="page-note">Apply sends lighting settings only. This is an explicit action and does not change the active profile or other settings.</p>
   </div>`;
   v.querySelectorAll('[data-light]').forEach(btn => btn.onclick = () => {
     l.mode = Number(btn.dataset.light);
     markDirty(true);
   });
+  const picker = v.querySelector('#lightColor');
+  if (picker) picker.onchange = () => {
+    l.color = picker.value;
+    markDirty(true);
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1816,7 +1873,7 @@ function deviceViewSignature() {
 
 function statusErrorText(dev) {
   if (!dev) return '';
-  if (dev.statusError) return dev.statusError;
+  if (dev.statusError) return 'The mouse did not answer the last status request.';
   return '';
 }
 
@@ -1833,7 +1890,6 @@ function deviceFacts(dev) {
   const dpi = s && s.valid ? `Stage ${Number(s.dpiLevel) + 1} <small>reported active level</small>` : '<small>Not reported</small>';
   const light = s && s.valid ? esc(lightingModeName(s.lightingMode)) : '<small>Not reported</small>';
   const link = s && s.valid ? (s.link ? 'Online' : 'Offline') : '<small>Not reported</small>';
-  const usbRelease = dev.selected && dev.selected.bcdDeviceText ? dev.selected.bcdDeviceText : '—';
   return `<div class="device-facts">
     <div class="fact"><div class="fact-label">Battery</div><div class="fact-value">${esc(battery.value)}<small>${esc(battery.sub)}</small></div></div>
     <div class="fact"><div class="fact-label">Charging state</div><div class="fact-value">${s && s.valid ? esc(chargeLabel(s.charge)) : '—'}<small>reported by the mouse</small></div></div>
@@ -1841,66 +1897,8 @@ function deviceFacts(dev) {
     <div class="fact"><div class="fact-label">Polling</div><div class="fact-value">${polling}</div></div>
     <div class="fact"><div class="fact-label">DPI level</div><div class="fact-value">${dpi}</div></div>
     <div class="fact"><div class="fact-label">Lighting</div><div class="fact-value">${light}</div></div>
-    <div class="fact"><div class="fact-label">Link</div><div class="fact-value">${link}<small>${s && s.valid ? 'measured by feature report 5' : 'no valid status'}</small></div></div>
-    <div class="fact"><div class="fact-label">USB device release</div><div class="fact-value">${esc(usbRelease)}<small>firmware version is not exposed by the protocol</small></div></div>
+    <div class="fact"><div class="fact-label">Link</div><div class="fact-value">${link}<small>${s && s.valid ? 'reported by the mouse' : 'no valid status'}</small></div></div>
   </div>`;
-}
-
-function checkRowsHTML(checks) {
-  if (!checks || !checks.length) return '<p class="hint">No compatibility checks are available yet.</p>';
-  return `<ul class="checks">${checks.map(c => `<li class="check-row ${c.ok ? 'ok' : 'bad'}"><span class="mark">${c.ok ? '✓' : '✗'}</span><div><b>${esc(c.name)}</b><small>${esc(c.detail)}</small></div></li>`).join('')}</ul>`;
-}
-
-function deviceNodesHTML(dev) {
-  const nodes = (dev.selected && dev.selected.nodes) || [];
-  if (!nodes.length) return '<p class="hint">No hidraw nodes were reported for this device.</p>';
-  return `<div class="node-list">${nodes.map(n => `<div class="node">
-    <div class="node-head"><span class="mono">${esc(n.path)}</span><span class="pill ${n.access && n.access.writable ? 'ok' : 'warn'}">${n.access && n.access.writable ? 'read/write' : 'read-only or blocked'}</span></div>
-    <dl>
-      <dt>HID name</dt><dd>${esc(n.hidName || '—')}</dd>
-      <dt>USB device / phys</dt><dd>${esc(n.usbDevice || '—')} · ${esc(n.phys || '—')}</dd>
-      <dt>Report descriptor</dt><dd>${n.reportDescriptorBytes || 0} bytes${n.descriptorError ? ' · ' + esc(n.descriptorError) : ''}</dd>
-      <dt>Vendor collections</dt><dd>${n.vendorCollections || 0}</dd>
-      <dt>Report sizes</dt><dd>input 4: ${n.inputReport4Bytes || '—'} · feature 5: ${n.featureReport5Bytes || '—'} · feature 6: ${n.featureReport6Bytes || '—'} · feature 0xBF: ${n.featureIAPBytes || '—'}</dd>
-      <dt>Node access</dt><dd>${n.access ? `${n.access.exists ? 'exists' : 'missing'} · ${n.access.readable ? 'readable' : 'not readable'} · ${n.access.writable ? 'writable' : 'not writable'}${n.access.error ? ' · ' + esc(n.access.error) : ''}` : '—'}</dd>
-    </dl>
-    ${n.reportDescriptorHex ? `<pre class="descriptor-hex">${esc(n.reportDescriptorHex)}</pre>` : ''}
-  </div>`).join('')}</div>`;
-}
-
-function usbTopologyHTML(dev) {
-  const usb = dev.selected;
-  if (!usb) return '';
-  if (!usb.interfaces || !usb.interfaces.length) return '<p class="hint">No USB interface descriptors were available. Bluetooth devices have no USB topology.</p>';
-  return `<div class="data-scroll"><table class="data-table"><thead><tr><th>Interface</th><th>Class / driver</th><th>Endpoints</th></tr></thead><tbody>${usb.interfaces.map(i => `<tr>
-    <td>${i.number}${i.alternate ? '.' + i.alternate : ''}</td>
-    <td>class 0x${Number(i.class).toString(16).padStart(2, '0')} ${esc(i.driver || '')}</td>
-    <td>${(i.endpoints || []).map(e => `${esc(e.address)} ${esc(e.direction)} ${esc(e.type)} max ${e.maxPacket}`).join('<br>') || '—'}</td>
-  </tr>`).join('')}</tbody></table></div>`;
-}
-
-function modeMatrixHTML(dev) {
-  const rows = dev.modeCapabilities || [];
-  const flags = [
-    ['Keys', 'keyMapping'], ['DPI', 'dpi'], ['Polling', 'pollingRate'], ['Lighting', 'lighting'],
-    ['Macros', 'macros'], ['Battery', 'battery'],
-  ];
-  return `<div class="grid-3">${rows.map(r => `<div class="node mode-card">
-    <div class="node-head"><b>${esc(r.label)}</b>${dev.selected && r.mode === dev.selected.mode ? '<span class="pill ok">current</span>' : ''}</div>
-    <div class="mode-flags">${flags.map(([label, key]) => `<span class="pill ${r[key] ? 'ok' : ''}">${r[key] ? '✓' : '✗'} ${label}</span>`).join('')}<span class="pill ${r.memoryRead ? 'ok' : 'warn'}">${r.memoryRead ? '✓' : '✗'} Memory read</span></div>
-    ${r.memoryReadWhy ? `<p class="hint">${esc(r.memoryReadWhy)}</p>` : '<p class="hint">All configuration groups can be written after the shared HID gate passes.</p>'}
-  </div>`).join('')}</div>`;
-}
-
-function capabilitiesHTML() {
-  const rows = (S.state && S.state.capabilities) || [];
-  if (!rows.length) return '';
-  return `<details><summary>Feature and verification matrix</summary>
-    <p class="hint">Protocol fixtures and mock tests are not physical hardware verification. No physical SM809 Pro was attached to the environment where this build was produced.</p>
-    <div class="data-scroll"><table class="data-table cap-table"><thead><tr><th>Feature</th><th>Status</th><th>Implemented</th><th>Hardware verified</th><th>Note</th></tr></thead><tbody>
-      ${rows.map(c => `<tr><td><b>${esc(c.feature)}</b></td><td>${esc(c.status)}</td><td>${c.implemented ? 'Yes' : 'No'}</td><td>${c.hardwareVerified ? 'Yes' : 'No'}</td><td>${esc(c.note)}</td></tr>`).join('')}
-    </tbody></table></div>
-  </details>`;
 }
 
 function deviceListHTML(dev) {
@@ -1911,21 +1909,12 @@ function deviceListHTML(dev) {
     </button>`).join('')}</div>`;
 }
 
-function syncHTML(dev) {
-  const sync = S.state.sync || { groups: [] };
-  const groups = sync.groups || [];
-  if (!groups.length) return `<p class="hint">No sync comparison is available.</p>`;
-  return `<div class="data-scroll"><table class="data-table"><thead><tr><th>Group</th><th>App-side record</th><th>Matches active profile</th><th>Source</th></tr></thead><tbody>
-    ${groups.map(g => `<tr><td><b>${esc(g.label)}</b></td><td>${g.recorded ? '<span class="pill ok">recorded</span>' : '<span class="pill">not recorded</span>'}</td><td>${g.matches ? '<span class="pill ok">matches</span>' : '<span class="pill warn">differs / unknown</span>'}</td><td>${esc(g.source || '—')}${g.note ? '<br><small class="muted">' + esc(g.note) + '</small>' : ''}</td></tr>`).join('')}
-  </tbody></table></div><p class="hint">${esc(sync.note || 'This comparison is app-side evidence, not a live read.')}</p>`;
-}
-
 function viewDevice(v) {
   const dev = deviceView();
   if (!dev) { v.innerHTML = '<div class="panel empty-state">Device state is not available.</div>'; return; }
   if (!dev.present) {
     v.innerHTML = `<div class="stack">
-      <div class="panel empty-state"><h2>No SM809 Pro detected</h2><p>Connect the mouse with the USB cable, use the 2.4 GHz dongle, or pair Bluetooth. The application scans the supported 04f3 identities read-only.</p><div class="row-actions" style="justify-content:center"><button type="button" id="devRefresh">Refresh devices</button></div></div>
+      <div class="panel empty-state"><h2>No SM809 Pro detected</h2><p>Connect the mouse with the USB cable or the 2.4 GHz dongle. The application scans for supported mice; Bluetooth configuration is not supported.</p><div class="row-actions" style="justify-content:center"><button type="button" id="devRefresh">Refresh devices</button></div></div>
       ${S.state.udev && !S.state.udev.installed ? `<div class="alert warn">${esc(S.state.udev.advice || '')}</div>` : ''}
     </div>`;
     const b = v.querySelector('#devRefresh'); if (b) b.onclick = refreshDevices;
@@ -1944,9 +1933,8 @@ function viewDevice(v) {
   const sel = dev.selected;
   const comp = dev.compatibility || { state: 'not-verified', checks: [] };
   const g = dev.writeGate;
-  const mode = (dev.modeCapabilities || []).find(x => x.mode === sel.mode);
   const canReadMemory = selectedIsWired(sel) && dev.readbackSupported && comp.state === 'verified' && !mockMode() && dev.status && dev.status.valid && dev.status.link;
-  const memoryReason = mockMode() ? 'Mock mode does not invent memory contents.' : !selectedIsWired(sel) ? (mode && mode.memoryReadWhy ? mode.memoryReadWhy : 'Wired USB only.') : !dev.readbackSupported ? 'The read-only IAP feature report 0xBF is not available.' : comp.state !== 'verified' ? 'Verify the device first.' : 'The mouse must be online.'
+  const memoryReason = mockMode() ? 'Demo mode does not read or invent mouse settings.' : !selectedIsWired(sel) ? 'Reading settings is available over the USB cable only.' : !dev.readbackSupported ? 'This connection cannot read the mouse settings.' : comp.state !== 'verified' ? 'Verify the mouse first.' : 'The mouse must be online.'
 
   v.innerHTML = `<div class="stack">
     ${mockMode() ? '<div class="alert info">Demo mode is active. No physical mouse is being accessed; battery and memory contents are not invented.</div>' : ''}
@@ -1954,64 +1942,44 @@ function viewDevice(v) {
     ${dev.devices.length > 1 ? `<section class="panel"><div class="panel-head"><div><h2>Devices</h2></div></div>${deviceListHTML(dev)}</section>` : ''}
     <section class="panel device-hero ${g === 'ready' || g === 'mock' ? '' : 'offline'} ${g === 'mock' ? 'mock' : ''}">
       <div class="grow">
-        <div class="device-badge-row"><span class="pill ${gateClass(g)}">${esc(gateLabel(g))}</span><span class="pill">${esc(sel.identityGroup || 'identity')} PID group</span>${sel.supportedIdentity ? '<span class="pill info">supported identity</span>' : '<span class="pill bad">unsupported identity</span>'}</div>
+        <div class="device-badge-row"><span class="pill ${gateClass(g)}">${esc(gateLabel(g))}</span></div>
         <div class="device-mode">${esc(sel.modeLabel || 'Unknown')}</div>
-        <div class="device-sub">${esc(sel.product || 'SM809 Pro')} · ${esc(sel.manufacturer || 'Elan Microelectronics Corp.')} · ${esc(sel.vid ? formatID(sel.vid) + ':' + formatID(sel.pid) : '')}</div>
-        <div class="device-sub">${esc(dev.writeGateDetail || comp.detail || '')}</div>
+        <div class="device-sub">${esc(sel.product || 'SM809 Pro')}</div>
+        <div class="device-sub">${esc(gateMessage(g))}</div>
       </div>
       <div class="row-actions">
         <button type="button" id="devVerify" class="primary">Verify communication</button>
-        <button type="button" id="devReadStatus">Read-only status poll</button>
         <button type="button" id="devRefresh">Refresh</button>
       </div>
-      ${statusErrorText(dev) ? `<div class="alert bad" style="width:100%">Last status poll failed: ${esc(statusErrorText(dev))}</div>` : ''}
+      ${statusErrorText(dev) ? `<div class="alert bad" style="width:100%">${esc(statusErrorText(dev))}</div>` : ''}
     </section>
     <section class="panel">
       <div class="panel-head"><div><h2>Connection status</h2><p class="hint">Battery values are smoothed and start-up readings are ignored. Missing or transient values are not shown as real percentages.</p></div></div>
       ${deviceFacts(dev)}
     </section>
     <div class="grid-2">
-      <div class="stack">
-        <section class="panel">
-          <div class="panel-head"><div><h2>Compatibility gate</h2><p class="hint">Read-only verification. A matching VID:PID alone never opens the write gate.</p></div></div>
-          <div class="device-badge-row"><span class="pill ${comp.state === 'verified' ? 'ok' : comp.state === 'mock' ? 'info' : 'bad'}">${esc(comp.state || 'not-verified')}</span><span class="hint">${esc(comp.detail || '')}</span></div>
-          <div style="margin-top:12px">${checkRowsHTML(comp.checks)}</div>
-          ${comp.commandNode ? `<p class="hint">command node: <code>${esc(comp.commandNode)}</code> · status node: <code>${esc(comp.statusNode || '—')}</code> · input node: <code>${esc(comp.inputNode || '—')}</code></p>` : ''}
-        </section>
-        <section class="panel">
-          <div class="panel-head"><div><h2>Connection-mode matrix</h2><p class="hint">Configuration features require the same gate on every mode. Memory read is deliberately wired-only.</p></div></div>
-          ${modeMatrixHTML(dev)}
-        </section>
-        <section class="panel">
-          <details><summary>HID report descriptors and access</summary>${deviceNodesHTML(dev)}</details>
-          <details><summary>USB interfaces and endpoints</summary>${usbTopologyHTML(dev)}</details>
-          ${capabilitiesHTML()}
-        </section>
-      </div>
-      <div class="stack">
-        <section class="panel">
-          <div class="panel-head"><div><h2>Read-only settings memory</h2><p class="hint">Wired USB only. The IAP read channel is never used to write, erase or flash.</p></div></div>
-          <div class="alert ${canReadMemory ? '' : 'warn'}">${esc(memoryReason)}</div>
-          <div class="row-actions" style="margin-top:12px"><button type="button" id="devReadMemory" class="primary" ${canReadMemory ? '' : 'disabled'}>Read from mouse (read-only)</button></div>
-          <p class="hint">The mouse's config and macro sectors are read twice and compared. A decoded result creates a new local profile; nothing is written or activated automatically.</p>
-        </section>
-        <section class="panel">
-          <div class="panel-head"><div><h2>Write entire profile</h2><p class="hint">This is the only full-profile write action. It sends all command groups, including groups already recorded, and therefore may rewrite settings flash.</p></div></div>
-          <div class="row-actions"><button type="button" id="devWriteAll" class="danger" ${gateUsable() ? '' : 'disabled'}>Write entire profile…</button></div>
-          <p class="hint">A local safety backup is made before the transfer. Firmware acknowledgements are recorded per group; they do not prove flash persistence.</p>
-        </section>
-        <section class="panel">
-          <div class="panel-head"><div><h2>App-side sync</h2><p class="hint">The application's own record of acknowledged writes or an explicit read from the mouse. It is not a live device read.</p></div></div>
-          ${syncHTML(dev)}
-        </section>
-      </div>
+      <section class="panel">
+        <div class="panel-head"><div><h2>Read settings from mouse</h2><p class="hint">Available over the USB cable only. Reading does not change the mouse.</p></div></div>
+        <div class="alert ${canReadMemory ? '' : 'warn'}">${esc(memoryReason)}</div>
+        <div class="row-actions" style="margin-top:12px"><button type="button" id="devReadMemory" class="primary" ${canReadMemory ? '' : 'disabled'}>Read settings from mouse</button></div>
+        <p class="hint">The current settings are read into a new local profile. Nothing is written or activated automatically.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h2>Write entire profile</h2><p class="hint">Send the complete active profile to the mouse. This is an explicit action and may rewrite settings repeatedly.</p></div></div>
+        <div class="row-actions"><button type="button" id="devWriteAll" class="danger" ${gateUsable() ? '' : 'disabled'}>Write entire profile…</button></div>
+        <p class="hint">A local backup is made before the transfer. The app reports the mouse's confirmation.</p>
+      </section>
     </div>
-    <div class="alert warn">${esc(dev.identityNote || '')}</div>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Restore mouse factory defaults</h2><p class="hint">Send the single factory-reset command captured from the vendor application.</p></div></div>
+      <div class="alert warn">This erases the configuration stored on the mouse and restores its factory defaults. Local profiles in this application are not changed. The mouse must be connected through wired USB or the 2.4 GHz receiver and the write gate must be open.</div>
+      <div class="row-actions" style="margin-top:12px"><button type="button" id="devFactoryReset" class="danger" ${gateUsable() ? '' : 'disabled'}>Restore factory defaults…</button></div>
+      <p class="hint">After the reset the application clears its per-device sync record and refreshes the status. On wired USB, use Read settings from mouse to load the restored configuration.</p>
+    </section>
   </div>`;
   bindDevicePage(v);
 }
 
-function formatID(v) { return Number(v).toString(16).padStart(4, '0'); }
 function selectedIsWired(sel) { return sel && sel.mode === 'wired'; }
 
 function bindDeviceList(v) {
@@ -2030,9 +1998,9 @@ function bindDevicePage(v) {
   const bind = (id, fn) => { const el = v.querySelector('#' + id); if (el) el.onclick = fn; };
   bind('devRefresh', refreshDevices);
   bind('devVerify', verifyDevice);
-  bind('devReadStatus', readStatusProbe);
   bind('devReadMemory', readMemory);
   bind('devWriteAll', writeFullProfile);
+  bind('devFactoryReset', factoryResetDevice);
 }
 
 async function refreshDevices() {
@@ -2049,21 +2017,14 @@ async function verifyDevice() {
     await api('device/verify', {});
     await reloadAll(false);
     const d = deviceView();
-    const msg = d && d.compatibility ? d.compatibility.detail : 'verification finished';
-    toast('Verification: ' + msg, d && d.compatibility && d.compatibility.state !== 'verified');
-  } catch (e) { toast(friendlyError(e), true); }
-  busy = false; renderPagebar();
-}
-
-async function readStatusProbe() {
-  if (busyNow()) return;
-  busy = true; renderPagebar();
-  try {
-    const res = await api('device/read-status', {});
-    await reloadAll(false);
-    const raw = res.rawHex ? `<pre>${esc(res.rawHex)}</pre>` : '<p class="hint">No raw bytes were returned in mock mode.</p>';
-    modal(`<h2>Read-only status poll</h2><p class="modal-text">The app sent GET_FEATURE(5) only. No configuration packet was sent.</p>${raw}<p class="hint">Parsed battery validity: ${res.status && res.status.batteryValid ? 'valid' : 'not valid yet'}. Link: ${res.status ? res.status.link : 'unknown'}.</p><div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
-      box => box.querySelector('[data-r=close]').onclick = closeModal);
+    const proto = d && d.compatibility ? d.compatibility.protocolSupported : true;
+    if (!proto) {
+      toast('This mouse version cannot be configured by this application.', true);
+    } else {
+      const state = d && d.compatibility ? d.compatibility.state : '';
+      const ok = state === 'verified' || state === 'mock';
+      toast(ok ? 'Communication verified' : 'Communication check failed. Reconnect the mouse and try again.', !ok);
+    }
   } catch (e) { toast(friendlyError(e), true); }
   busy = false; renderPagebar();
 }
@@ -2075,10 +2036,8 @@ async function readMemory() {
     const res = await api('device/read-memory', {});
     await reloadAll(false);
     const p = res.profile;
-    modal(`<h2>Read-only memory read complete</h2>
+    modal(`<h2>Settings read complete</h2>
       <p class="modal-text">Created the local profile <b>${esc(p.name)}</b> with ${res.macros} macro${res.macros === 1 ? '' : 's'}. Nothing was written to the mouse and no profile was activated.</p>
-      <p class="hint">Debounce field: ${res.debounce}. Lighting-zones bytes: ${res.zones}. Zones firmware signature: ${res.zonesFirmware ? 'found' : 'not found'}.</p>
-      <p class="hint">The read-back signatures were ${res.recordSaved ? 'recorded' : 'not recorded'} for the selected wired identity.</p>
       <div class="foot"><button type="button" data-r="close">Close</button><button type="button" class="primary" id="memActivate">Activate profile</button></div>`,
       box => {
         box.querySelector('[data-r=close]').onclick = closeModal;
@@ -2098,10 +2057,42 @@ async function writeFullProfile() {
   const active = activeProfile();
   if (!active) { toast('Create a profile first', true); return; }
   const ok = await confirmBox('Write entire profile',
-    `Send every command group of “${esc(active.name)}” to the mouse? This forces all groups even if the app already recorded them. The mouse may rewrite settings flash.`,
-    'Write all groups', true);
+    `Send the complete profile “${esc(active.name)}” to the mouse? This writes all settings even if the app already considers them applied.`,
+    'Write all settings', true);
   if (!ok) return;
   await applyProfileGroups(['all'], { force: true });
+}
+
+async function factoryResetDevice() {
+  if (busyNow()) return;
+  if (!gateUsable()) { showTab('device'); return; }
+  const sel = deviceView() && deviceView().selected;
+  const label = sel ? `${sel.modeLabel || 'current connection'}` : 'the connected mouse';
+  const ok = await confirmBox('Restore mouse factory defaults',
+    `Send the factory-reset command to the mouse over ${esc(label)}? This restores the mouse's stored DPI, polling, lighting, button, sensor and other settings to their factory values. Local profiles in this application are not changed.`,
+    'Restore defaults', true);
+  if (!ok) return;
+  busy = true; renderPagebar();
+  try {
+    const res = await api('device/factory-reset', { acknowledge: true });
+    busy = false;
+    await reloadAll(false);
+    modal(`<h2>Factory reset sent</h2>
+      <p class="modal-text">${esc(res.message || 'The mouse acknowledged the factory-reset command.')}</p>
+      ${res.localProfilesKept ? '<p class="hint">Your local profiles were not changed.</p>' : ''}
+      <div class="foot"><button type="button" class="primary" data-r="close">Close</button></div>`,
+      box => box.querySelector('[data-r=close]').onclick = closeModal);
+  } catch (e) {
+    busy = false;
+    await reloadAll(false).catch(() => {});
+    if (e.code === 'write-partial' || e.code === 'not-acknowledged' || e.code === 'write-not-sent' || e.code === 'device-disconnected') {
+      showResetFailure(e);
+    } else {
+      toast(friendlyError(e), true);
+    }
+  } finally {
+    if (busy) { busy = false; renderPagebar(); }
+  }
 }
 
 // ---------------------------------------------------------------------------

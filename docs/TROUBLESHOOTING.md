@@ -4,8 +4,9 @@
 
 The application deliberately lists only the supported SM809 Pro identities:
 
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (reported physical group);
-- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; wired
+  809e is hardware-verified, 2.4 GHz 809f is capture-verified for DPI, polling
+  LOD and lighting, and 809d has no capture and is not configurable).
 
 Check the physical IDs and hidraw nodes:
 
@@ -24,7 +25,7 @@ than guessing.
 An old Holtek `04d9:a09f` mouse is not a target. The Holtek protocol and USBFS
 path were removed from this project.
 
-## Permission denied / no accessible hidraw node
+## Permission denied / no accessible USB or hidraw node
 
 This usually means the udev rule did not apply to the current node:
 
@@ -32,54 +33,84 @@ This usually means the udev rule did not apply to the current node:
 sudo ./packaging/install-udev.sh
 ```
 
-Then unplug/reconnect the mouse. For Bluetooth, reconnect the pairing. You can
-force a hidraw retrigger manually:
+Then unplug/reconnect the mouse. You can force a USB and hidraw retrigger
+manually:
 
 ```bash
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
+sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 ```
+
+Check both node types as the desktop user:
+
+```bash
+ls -l /dev/bus/usb/*/*
+ls -l /dev/hidraw*
+test -r /dev/hidrawX && echo "HIDRAW Read: OK" || echo "HIDRAW Read: DENIED"
+test -w /dev/hidrawX && echo "HIDRAW Write: OK" || echo "HIDRAW Write: DENIED"
+```
+
+Expected permissions for the matching nodes are `crw-rw-rw-`. Replace `X`
+with the actual hidraw number. See
+[INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the full USB
+and HIDRAW read/write checks.
 
 Do not run the GUI with sudo. It refuses root by design. Check the **Device**
 page's per-node access details.
 
 If a rule exists but does not cover the current PID, update it. The bundled rule
-covers all six supported identities.
+covers all three supported identities.
 
 ## Compatibility gate fails
 
-The Device page lists every check. Common causes:
+The detailed compatibility checks are printed by `--diagnostics`; the Device
+page shows the current gate state. Common causes:
 
 - **Incompatible**: no vendor usage-page collection, or the required input 4 /
-  feature 5 / feature 6 sizes are absent. This is a deliberate refusal to write
-  a non-matching HID device.
+  feature 6 sizes are absent. This is a deliberate refusal to write a
+  non-matching HID device.
 - **Permission denied**: see above.
-- **Verification failed**: the live feature-report-5 probe did not return a
-  plausible status with a known sensor. Reconnect and click **Verify
-  communication**. A feature-report layout change requires protocol
-  investigation; do not force a write.
-- **Status pending**: no valid status has arrived yet. Wait for a poll or click
-  **Read-only status poll**.
+- **Verification failed**: the live input-report-4 status did not return a
+  plausible record with a known sensor. Reconnect and click **Verify
+  communication**. A report-layout change requires protocol investigation; do
+  not force a write.
+- **Status pending**: no valid status has arrived yet. The mouse pushes one
+  about every five seconds; wait or click **Refresh**. Feature report 5 on the
+  wired device returns a firmware string, not status.
 - **Mouse offline**: the dongle reports link 0. Wake/reconnect the mouse.
 - **Not verified / verification failed**: verify again after reconnecting.
 
 A PID match alone is never enough. For the `809x` group, the report descriptor
 and status probe are the verification evidence.
 
-## Bluetooth problems
+## Bluetooth
 
-- Pair/reconnect after installing the udev rule.
-- Status on Bluetooth is read through feature report 5 because input report 4
-  may be silent. If feature report 5 fails, the gate stays closed.
-- Settings-memory read is not available over Bluetooth; this is intentional,
-  not a bug.
-- Check that the HID bus is Bluetooth (`0005`). The app rejects a Bluetooth PID
-  on the wrong bus.
+- Bluetooth customization is **not supported** and intentionally out of
+  scope. The vendor software does not configure the mouse over Bluetooth, and
+  no Bluetooth capture or hardware test exists.
+- The application identifies `04f3:809d` over the Bluetooth HID bus so it can
+  list the device, but it keeps the write gate at `protocol-unsupported` and
+  never sends a configuration command over Bluetooth.
+- Settings-memory read is unavailable over Bluetooth. This is intentional.
+- Use wired USB or the 2.4 GHz receiver to configure the mouse. A Bluetooth
+  connection that simply does not appear as configurable is expected.
 
 ## 2.4 GHz dongle problems
 
 - The dongle and mouse are separate in the sense that the dongle must have the
   mouse paired/online. A link of 0 closes the write gate.
+- `04f3:809f` was captured in USBPcap 67–71. The receiver uses the same
+  feature-6 command/acknowledgement and input-report-4 status path as the wired
+  mouse. DPI, polling, LOD and lighting writes were observed through it
+  (LOD in captures 70 and 71). The wired LOD command is captured separately in
+  USBPcap 72 and 73; those captures contain no status record, so the wired
+  value is read from the settings flash and the receiver cannot read it at all.
+- Button mapping and macros, DPI colours, power/wake, sensor options and
+  factory reset use the same shared encoders but have no receiver capture or
+  receiver
+  hardware test. A successful apply result names these groups as not directly
+  verified on the connection; treat their 2.4 GHz behaviour as unverified.
 - **Read from mouse** is intentionally unavailable over the dongle. The
   reference project established that the dongle itself answers IAP `0xBF`.
 - Use the USB cable for memory reads.
@@ -136,7 +167,8 @@ the reference's known behavior, and test physically where possible.
 
 ## Memory read fails
 
-- It requires the wired identity (`04f3:809e` or `04f3:026e`).
+- It requires the wired `04f3:809e` identity; the dongle is refused, and
+  Bluetooth is not a configuration path.
 - The live compatibility gate must be verified and the IAP feature report
   `0xBF` must be present.
 - The mouse must report online.

@@ -127,7 +127,7 @@ func TestStartupReadOnlyEndpointsDoNotWrite(t *testing.T) {
 	if all.State.Device.WriteGate != "mock" || !all.State.Mock {
 		t.Fatalf("mock device state = %+v", all.State.Device)
 	}
-	if len(all.PhysicalButtons) != 16 {
+	if len(all.PhysicalButtons) != 18 {
 		t.Fatalf("physical buttons = %d", len(all.PhysicalButtons))
 	}
 }
@@ -350,6 +350,146 @@ func TestPartialGroupFailureRecordsOnlyCompletedGroups(t *testing.T) {
 	}
 }
 
+func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
+	stub := &stubBackend{state: "verified", status: validStatus(true), pid: 0x809F}
+	env := newAppEnv(t, stub)
+	env.stub = stub
+	id := activeID(env)
+
+	// Lighting is one of the groups captured on the 04f3:809f receiver.
+	rec := env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"light"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless lighting apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("captured wireless lighting group reported unverified: %v", got)
+	}
+	// Lift-off distance is captured on the receiver (USBPcap 70/71) and on
+	// the wired mouse (USBPcap 72/73).
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"lod"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless LOD apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("captured wireless LOD group reported unverified: %v", got)
+	}
+
+	// Button mapping is implemented through the shared encoder but has no
+	// receiver capture. The acknowledgement must carry that narrower claim.
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless keys apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	res := decode[ApplyResult](t, rec)
+	if len(res.UnverifiedGroups) != 1 || res.UnverifiedGroups[0] != sm809pro.GroupKeys {
+		t.Fatalf("wireless keys unverified groups = %v", res.UnverifiedGroups)
+	}
+	if !strings.Contains(res.Message, "shared 809x path") {
+		t.Fatalf("wireless apply message does not narrow the claim: %q", res.Message)
+	}
+	if stub.applyCalls != 3 {
+		t.Fatalf("wireless backend apply calls = %d, want 3", stub.applyCalls)
+	}
+
+	// The wired identity has direct hardware evidence for the same group.
+	wired := newStubEnv(t)
+	rec = wired.post("profile/apply", map[string]any{"id": activeID(wired), "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wired keys apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("wired keys reported unverified: %v", got)
+	}
+}
+
+func TestCapabilitiesSeparateWirelessCaptureFromHardwareVerification(t *testing.T) {
+	find := func(feature string) Capability {
+		t.Helper()
+		for _, cap := range Capabilities() {
+			if cap.Feature == feature {
+				return cap
+			}
+		}
+		t.Fatalf("capability %q is missing", feature)
+		return Capability{}
+	}
+	receiver := find("2.4 GHz 04f3:809f")
+	if !receiver.ProtocolIdentified || !receiver.Implemented || receiver.HardwareVerified ||
+		receiver.Status != CapCapturedWireless {
+		t.Fatalf("receiver capability = %+v", receiver)
+	}
+	shared := find("2.4 GHz shared groups without receiver capture")
+	if shared.ProtocolIdentified || !shared.Implemented || shared.HardwareVerified ||
+		shared.Status != CapUnverifiedPath {
+		t.Fatalf("shared-group capability = %+v", shared)
+	}
+	lod := find("Lift-off distance (LOD)")
+	if !lod.ProtocolIdentified || !lod.Implemented || !lod.HardwareVerified ||
+		lod.Status != CapVerifiedStored {
+		t.Fatalf("LOD capability = %+v", lod)
+	}
+	reset := find("Factory reset (command 15)")
+	if !reset.ProtocolIdentified || !reset.Implemented || !reset.GUI || reset.HardwareVerified {
+		t.Fatalf("factory-reset capability = %+v", reset)
+	}
+	bt := find("Bluetooth 04f3:809d (not configurable)")
+	if bt.Implemented || bt.HardwareVerified || bt.Status != CapUnsupported {
+		t.Fatalf("Bluetooth capability = %+v", bt)
+	}
+}
+
+func TestFactoryResetRequiresAcknowledgementAndClearsOnlyDeviceRecord(t *testing.T) {
+	env := newMockEnv(t)
+	id := activeID(env)
+
+	rec := env.post("device/factory-reset", map[string]any{"acknowledge": false})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unacknowledged reset status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[errorResponse](t, rec); got.Code != "not-acknowledged" {
+		t.Fatalf("reset error code = %q", got.Code)
+	}
+	if len(env.mock.Writes()) != 0 {
+		t.Fatal("unacknowledged reset reached the backend")
+	}
+
+	// Build an app-side record, then reset. The local profile must survive
+	// while the per-device record is cleared.
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("pre-reset apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	fp := env.manager.SelectedFingerprint()
+	if _, ok := env.journal.Lookup(fp); !ok {
+		t.Fatal("precondition: no journal record after apply")
+	}
+	beforeProfiles := len(env.st.Snapshot().Profiles)
+	rec = env.post("device/factory-reset", map[string]any{"acknowledge": true})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reset status = %d: %s", rec.Code, rec.Body.String())
+	}
+	res := decode[FactoryResetResult](t, rec)
+	if res.Feature != "factory-reset" || res.State != OpMock || !res.Mock || !res.JournalCleared ||
+		!res.LocalProfilesKept || !res.StatusRefreshed || res.Status == nil {
+		t.Fatalf("reset result = %+v", res)
+	}
+	if _, ok := env.journal.Lookup(fp); ok {
+		t.Fatal("factory reset left a stale app-side record")
+	}
+	if got := len(env.st.Snapshot().Profiles); got != beforeProfiles {
+		t.Fatalf("local profiles changed by device reset: %d -> %d", beforeProfiles, got)
+	}
+	writes := env.mock.Writes()
+	if len(writes) != 2 || writes[0].Group != sm809pro.GroupKeys ||
+		writes[1].Group != sm809pro.GroupReset || writes[1].Packets != 1 {
+		t.Fatalf("backend writes = %+v", writes)
+	}
+	state := decode[StateView](t, env.get("state"))
+	if state.Sync.HasRecord {
+		t.Fatalf("sync still reports a record after reset: %+v", state.Sync)
+	}
+}
+
 func validStatus(link bool) sm809pro.Status {
 	return sm809pro.Status{
 		Valid: true, ReportID: 5, Link: link,
@@ -367,6 +507,7 @@ type stubBackend struct {
 	mu          sync.Mutex
 	state       string
 	status      sm809pro.Status
+	pid         uint16
 	applyResult device.ApplyResult
 	applyCalls  int
 }
@@ -374,9 +515,13 @@ type stubBackend struct {
 func (s *stubBackend) IsMock() bool { return false }
 
 func (s *stubBackend) Scan() ([]device.RawDevice, error) {
+	pid := s.pid
+	if pid == 0 {
+		pid = 0x809E
+	}
 	return []device.RawDevice{{HID: hidraw.Device{
 		ID: "stub-0", Fingerprint: "stub-0", Bus: hidraw.BusUSB,
-		VID: sm809pro.VendorID, PID: 0x809E, Product: "SM809Pro (stub)",
+		VID: sm809pro.VendorID, PID: pid, Product: "SM809Pro (stub)",
 		Manufacturer: "Elan Microelectronics Corp.",
 	}}}, nil
 }
@@ -386,7 +531,7 @@ func (s *stubBackend) Verify(ctx context.Context, d device.RawDevice) device.Ver
 	defer s.mu.Unlock()
 	st := s.status
 	return device.Verification{
-		Compatibility: device.Compatibility{State: s.state, Detail: "stub verification", CheckedAt: time.Now().UTC()},
+		Compatibility: device.Compatibility{State: s.state, Detail: "stub verification", ProtocolSupported: true, CheckedAt: time.Now().UTC()},
 		Status:        &st,
 	}
 }

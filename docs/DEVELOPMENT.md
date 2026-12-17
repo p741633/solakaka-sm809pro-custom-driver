@@ -49,7 +49,7 @@ directories. It never addresses hardware.
 ./solakaka-sm809pro --mock             # UI Demo mode, no hardware access
 ./solakaka-sm809pro --serve --mock     # local API + browser UI without native window
 ./solakaka-sm809pro --diagnostics      # read-only JSON (also works with --mock)
-./solakaka-sm809pro --probe-status     # one read-only feature-report 5 poll
+./solakaka-sm809pro --probe-status     # one read-only status read (input report 4)
 ./solakaka-sm809pro --debug-webview    # WebKit developer extras
 ```
 
@@ -61,7 +61,19 @@ real hardware evidence.
 
 Protocol knowledge belongs in `internal/sm809pro`. Keep it pure: no GTK, no
 HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
-`GroupSignature` path and tests against a reference fixture if one exists.
+`GroupSignature` path and tests against the Windows capture fixtures in
+`testdata/usbpcap.json`. The separate `testdata/ref.json` fixtures describe the
+web-driver reference and are retained only for macro commands that the
+Windows captures do not contain; captures 70–73 supersede the LOD fixture.
+
+The 2.4 GHz receiver (`04f3:809f`) shares the feature-report-6 command and
+input-report-4 status layout. Captures 67–71 are part of the same fixture and
+are identified by their `targetPID`/`targetMode` fields. When a connection
+mode gains or loses direct evidence, update `internal/sm809pro/evidence.go`;
+the mode capability matrix and the apply warning use that evidence boundary
+instead of assuming every shared group has been verified on every transport.
+The wired LOD command is covered by captures 72/73, which use the same
+command-5 layout as receiver captures 70/71 but contain no status record.
 
 - The Linux transport lives in `internal/hidraw`; do not put feature-report
   bytes in the manager or UI.
@@ -75,9 +87,10 @@ HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
   firmware flashing.
 - Cursor-move macros and other features known not to execute correctly should
   stay unexposed until the firmware is proven otherwise.
-- The PID groups and the reference/observed evidence are documented in
-  [PID_DISCREPANCY.md](PID_DISCREPANCY.md). Do not add an unconditional
-  "compatible" result based only on a VID:PID match.
+- Do not add an unconditional "compatible" result based only on a VID:PID
+  match. The captured 18-button Windows layout is the implemented protocol;
+  the protocol-variant gate keeps any identity without a matching
+  implementation read-only until that implementation is verified.
 
 ## UI work
 
@@ -103,7 +116,8 @@ device I/O.
 ## Physical verification
 
 Do not claim hardware verification from a mock or protocol-fixture test.
-Follow [HARDWARE_VERIFICATION.md](HARDWARE_VERIFICATION.md) and record results
+Follow [HARDWARE_VERIFICATION.md](HARDWARE_VERIFICATION.md) and
+[HARDWARE_TESTING.md](HARDWARE_TESTING.md) and record results
 with the categories requested by the project (Confirmed, Strongly suspected,
 Implemented but not physically verified, Unsupported, Requires additional
 investigation).

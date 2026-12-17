@@ -138,6 +138,24 @@ func (j *Journal) Lookup(deviceID string) (WriteRecord, bool) {
 	return WriteRecord{}, false
 }
 
+// Clear removes the app-side record for one device. It is used after a
+// factory reset, when every previously acknowledged group may no longer
+// describe the mouse. It does not touch local profiles.
+func (j *Journal) Clear(deviceID string) error {
+	if deviceID == "" {
+		return errors.New("store: incomplete write record (device is empty)")
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for i := range j.data.Records {
+		if j.data.Records[i].DeviceID == deviceID {
+			j.data.Records = append(j.data.Records[:i], j.data.Records[i+1:]...)
+			return j.saveLocked()
+		}
+	}
+	return nil
+}
+
 // Records returns all records, newest first.
 func (j *Journal) Records() []WriteRecord {
 	j.mu.RLock()

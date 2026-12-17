@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,6 +32,74 @@ func TestOpenCreatesOneValidProfile(t *testing.T) {
 	}
 	if snap.Settings.LastSequence != 1 || snap.Settings.Theme != "system" {
 		t.Fatalf("settings = %+v", snap.Settings)
+	}
+}
+
+func TestSchema1ProfileMigratesTo18ButtonsAndCapturedLighting(t *testing.T) {
+	dir := t.TempDir()
+	storePath := filepath.Join(dir, "store.json")
+	backupDir := filepath.Join(dir, "backups")
+	cfg := sm809pro.DefaultProfileConfig(0x11)
+	old := map[string]any{
+		"schemaVersion": 1,
+		"profiles": []any{map[string]any{
+			"id":          "default",
+			"name":        "Default",
+			"buttons":     cfg.Buttons[:16],
+			"performance": cfg.Performance,
+			"lighting":    map[string]any{"mode": 9},
+		}},
+		"settings": Settings{ActiveProfile: "default", Theme: "system", LastSequence: 1},
+	}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(storePath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(storePath, backupDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := s.Snapshot()
+	if snap.SchemaVersion != SchemaVersion {
+		t.Fatalf("schema = %d, want %d", snap.SchemaVersion, SchemaVersion)
+	}
+	p := snap.Profiles[0]
+	defs := sm809pro.DefaultButtons()
+	if p.Buttons[16] != defs[16] || p.Buttons[17] != defs[17] {
+		t.Fatalf("buttons 17/18 = %+v / %+v, want the captured defaults", p.Buttons[16], p.Buttons[17])
+	}
+	if p.Buttons[0] != defs[0] || p.Buttons[11] != defs[11] {
+		t.Fatalf("existing button assignments changed: %+v", p.Buttons)
+	}
+	// Mode 9 was the web-driver's "Green"; the captured firmware uses mode 15
+	// (Always on) with the colour.
+	if p.Lighting.Mode != 15 || p.Lighting.Color != "#00ff00" ||
+		p.Lighting.BrightnessSpeed != sm809pro.DefaultLightingBrightnessSpeed ||
+		p.Lighting.Direction != sm809pro.DefaultLightingDirection {
+		t.Fatalf("lighting = %+v", p.Lighting)
+	}
+}
+
+func TestSchema2LightingZeroBytesArePreserved(t *testing.T) {
+	s, dir := openTestStore(t)
+	p := s.Snapshot().Profiles[0]
+	want := sm809pro.LightingConfig{Mode: 15, Color: "#112233", BrightnessSpeed: 0, Direction: 0}
+	p.Lighting = want
+	if _, err := s.SaveProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(filepath.Join(dir, "config", "store.json"), filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reopened.Snapshot().Profiles[0].Lighting; got != want {
+		t.Fatalf("lighting = %+v, want %+v", got, want)
 	}
 }
 

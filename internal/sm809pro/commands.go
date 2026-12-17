@@ -19,6 +19,10 @@ const (
 	GroupPower    = "power"
 	GroupSensor   = "sensor"
 	GroupLight    = "light"
+	// GroupReset is the firmware factory reset (command 15). It is deliberately
+	// not part of AllGroups or any page shortcut: it is a destructive,
+	// standalone operation, never part of "write entire profile".
+	GroupReset = "reset"
 )
 
 // AllGroups is the canonical send order. It is also the list used by the
@@ -38,6 +42,22 @@ var GroupLabels = map[string]string{
 	GroupPower:    "Power and movement",
 	GroupSensor:   "Sensor options",
 	GroupLight:    "Lighting",
+	GroupReset:    "Factory reset",
+}
+
+// IsKnownGroup reports whether key is a command group accepted by the
+// transport. Reset is known but is kept out of AllGroups so profile writes
+// can never include it.
+func IsKnownGroup(key string) bool {
+	if key == GroupReset {
+		return true
+	}
+	for _, k := range AllGroups {
+		if k == key {
+			return true
+		}
+	}
+	return false
 }
 
 // PacketGroup is a built group ready for the transport.
@@ -102,10 +122,14 @@ func BuildGroup(key string, pc ProfileConfig, sensorType int, seq func() byte) (
 		}
 		return [][]byte{EncodePollRate(code, seq)}, nil
 	case GroupLOD:
-		if pc.Performance.LOD != 1 && pc.Performance.LOD != 2 {
-			return nil, errors.New("lift-off distance must be 1 or 2 mm")
+		if !ValidLOD(pc.Performance.LOD) {
+			return nil, fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding; supported values are %v", pc.Performance.LOD, SupportedLODValues())
 		}
-		return [][]byte{EncodeLOD(pc.Performance.LOD, seq)}, nil
+		packet := EncodeLOD(pc.Performance.LOD, seq)
+		if packet == nil {
+			return nil, fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding", pc.Performance.LOD)
+		}
+		return [][]byte{packet}, nil
 	case GroupPower:
 		if pc.Performance.SleepMinutes < 1 || pc.Performance.SleepMinutes > 20 {
 			return nil, errors.New("sleep time must be 1..20 minutes")
@@ -114,10 +138,20 @@ func BuildGroup(key string, pc ProfileConfig, sensorType int, seq func() byte) (
 	case GroupSensor:
 		return [][]byte{EncodeSensor(pc.Performance.AngleSnap, pc.Performance.MotionSync, pc.Performance.Ripple, seq)}, nil
 	case GroupLight:
-		if pc.Lighting.Mode < 0 || pc.Lighting.Mode > 10 {
-			return nil, fmt.Errorf("lighting mode %d is outside 0..10", pc.Lighting.Mode)
+		if !ValidLightingMode(pc.Lighting.Mode) {
+			return nil, fmt.Errorf("lighting mode %d is not one of the firmware modes 0..7 or 15", pc.Lighting.Mode)
 		}
-		return [][]byte{EncodeLighting(pc.Lighting.Mode, seq)}, nil
+		color, err := ParseColor(pc.Lighting.Color)
+		if err != nil {
+			return nil, fmt.Errorf("lighting colour: %w", err)
+		}
+		return [][]byte{EncodeLighting(pc.Lighting.Mode, color, byte(pc.Lighting.BrightnessSpeed), byte(pc.Lighting.Direction), seq)}, nil
+	case GroupReset:
+		packet := EncodeReset(seq)
+		if packet == nil {
+			return nil, errors.New("factory reset packet could not be encoded")
+		}
+		return [][]byte{packet}, nil
 	default:
 		return nil, fmt.Errorf("unknown command group %q", key)
 	}

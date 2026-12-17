@@ -72,27 +72,50 @@ type AllView struct {
 	PerformanceDefaults sm809pro.PerformanceConfig        `json:"performanceDefaults"`
 	LightingDefaults    sm809pro.LightingConfig           `json:"lightingDefaults"`
 	PollingRates        []int                             `json:"pollingRates"`
+	LODValues           []int                             `json:"lodValues"`
 	LightingModes       []sm809pro.LightingModeInfo       `json:"lightingModes"`
 	KeyboardUsages      map[string][]sm809pro.ShortcutDef `json:"keyboardUsages"`
 	GroupLabels         map[string]string                 `json:"groupLabels"`
 	MacroLimits         MacroLimits                       `json:"macroLimits"`
 }
 
+// FactoryResetResult reports the one captured command-15 reset and whether
+// the app's own per-device record could be invalidated. It never claims that
+// local profiles were changed: they are host data and are left untouched.
+type FactoryResetResult struct {
+	Feature           string           `json:"feature"`
+	Outcome           string           `json:"outcome"`
+	State             string           `json:"state"`
+	Message           string           `json:"message"`
+	DeviceID          string           `json:"deviceId"`
+	Mock              bool             `json:"mock"`
+	JournalCleared    bool             `json:"journalCleared"`
+	LocalProfilesKept bool             `json:"localProfilesKept"`
+	StatusRefreshed   bool             `json:"statusRefreshed"`
+	Status            *sm809pro.Status `json:"status,omitempty"`
+}
+
 // ApplyResult explicitly separates firmware acknowledgement from flash
 // persistence and from any physical effect.
 type ApplyResult struct {
-	Feature         string    `json:"feature"`
-	Outcome         string    `json:"outcome"`
-	State           string    `json:"state"`
-	Message         string    `json:"message"`
-	ProfileID       string    `json:"profileId"`
-	ProfileName     string    `json:"profileName"`
-	DeviceID        string    `json:"deviceId"`
-	CompletedGroups []string  `json:"completedGroups,omitempty"`
-	SkippedGroups   []string  `json:"skippedGroups,omitempty"`
-	RecordSaved     bool      `json:"recordSaved"`
-	Mock            bool      `json:"mock"`
-	CompletedAt     time.Time `json:"completedAt"`
+	Feature         string   `json:"feature"`
+	Outcome         string   `json:"outcome"`
+	State           string   `json:"state"`
+	Message         string   `json:"message"`
+	ProfileID       string   `json:"profileId"`
+	ProfileName     string   `json:"profileName"`
+	DeviceID        string   `json:"deviceId"`
+	CompletedGroups []string `json:"completedGroups,omitempty"`
+	SkippedGroups   []string `json:"skippedGroups,omitempty"`
+	// UnverifiedGroups lists the groups that were written through the shared
+	// 809x command path but have no direct capture or hardware evidence on the
+	// selected connection mode. The acknowledgement is still real; the scope
+	// of the evidence is narrower. The 2.4 GHz receiver currently lists every
+	// group except DPI, polling, LOD and lighting.
+	UnverifiedGroups []string  `json:"unverifiedGroups,omitempty"`
+	RecordSaved      bool      `json:"recordSaved"`
+	Mock             bool      `json:"mock"`
+	CompletedAt      time.Time `json:"completedAt"`
 }
 
 // Diagnostics is the exportable report. It never contains the API token.

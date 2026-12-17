@@ -27,6 +27,8 @@ const SM809PRO_BUTTONS = {
   14: { x: 61.04, y: 22.95 },
   15: { x: 63.18, y: 41.50 },
   16: { x: 63.18, y: 47.85 },
+  17: { x: 61.04, y: 18.60 },
+  18: { x: 61.04, y: 27.40 },
 };
 
 const MOUSE_BUTTON_NAMES = {
@@ -51,13 +53,16 @@ const CONSUMER_NAMES = {
 
 const CHARGE_LABELS = { 0: 'On battery', 1: 'Charging', 2: 'Fully charged' };
 
-// Visual swatches for the 11 SM809 lighting modes (the mode names themselves
-// are supplied by the server).
-const LIGHT_SWATCH = [
-  '#3a3f46', 'radial-gradient(circle,#fff 0 2px,#233 3px) 0 0/12px 10px',
-  'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)',
-  'linear-gradient(90deg,#f00,#f80,#ff0,#0f0,#0ff,#00f,#90f)',
-  'repeating-linear-gradient(90deg,#f00 0 14px,#0f0 14px 28px,#00f 28px 42px)',
-  'linear-gradient(90deg,#300,#f0f,#003)', 'radial-gradient(circle,#fff,#f80,#f00)',
-  'linear-gradient(90deg,#0ff,#f0f,#ff0)', '#e53935', '#43a047', '#1e88e5',
-];
+// Visual swatches for the lighting modes (mode names are supplied by the
+// server). Mode 15 is Always on; its swatch follows the selected colour.
+const LIGHT_SWATCH = {
+  0: '#3a3f46',
+  1: 'radial-gradient(circle,#fff 0 2px,#233 3px) 0 0/12px 10px',
+  2: 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)',
+  3: 'linear-gradient(90deg,#f00,#f80,#ff0,#0f0,#0ff,#00f,#90f)',
+  4: 'repeating-linear-gradient(90deg,#f00 0 14px,#0f0 14px 28px,#00f 28px 42px)',
+  5: 'linear-gradient(90deg,#300,#f0f,#003)',
+  6: 'radial-gradient(circle,#fff,#f80,#f00)',
+  7: 'linear-gradient(90deg,#0ff,#f0f,#ff0)',
+  15: '#00ffff',
+};

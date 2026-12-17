@@ -109,6 +109,7 @@ func (s *Server) applyWithGroups(r *http.Request, forcedGroups []string) (any, e
 			SkippedGroups: skipped, Mock: s.manager.IsMock(), CompletedAt: time.Now().UTC(),
 		}, nil
 	}
+	unverified := unverifiedGroupsForMode(dev.Selected.Mode, toSend)
 
 	// Local backups are made before any device I/O. The mouse has no general
 	// "restore" operation, so these are the only recoverable pre-write state.
@@ -205,6 +206,10 @@ func (s *Server) applyWithGroups(r *http.Request, forcedGroups []string) (any, e
 	if len(skipped) > 0 {
 		message += " Skipped as unchanged: " + groupList(skipped) + "."
 	}
+	if len(unverified) > 0 {
+		message += " Sent through the shared 809x path without direct evidence on this connection: " +
+			groupList(unverified) + "."
+	}
 	if !mock {
 		go func() {
 			if err := platform.Notify("SOLAKAKA SM809 Pro",
@@ -218,8 +223,27 @@ func (s *Server) applyWithGroups(r *http.Request, forcedGroups []string) (any, e
 		Feature: "profile", Outcome: outcome, State: state, Message: message,
 		ProfileID: profile.ID, ProfileName: profile.Name, DeviceID: meta.DeviceID,
 		CompletedGroups: completed, SkippedGroups: skipped,
-		RecordSaved: recordSaved, Mock: mock, CompletedAt: time.Now().UTC(),
+		UnverifiedGroups: unverified,
+		RecordSaved:      recordSaved, Mock: mock, CompletedAt: time.Now().UTC(),
 	}, nil
+}
+
+// unverifiedGroupsForMode returns the selected groups that lack direct
+// capture or hardware evidence on the connection mode. The groups are still
+// sent through the shared 809x encoder; this list only narrows the claim
+// attached to the acknowledgement.
+func unverifiedGroupsForMode(mode string, groups []string) []string {
+	verified := make(map[string]bool)
+	for _, key := range sm809pro.VerifiedGroupsForMode(sm809pro.Mode(mode)) {
+		verified[key] = true
+	}
+	var out []string
+	for _, key := range groups {
+		if !verified[key] {
+			out = append(out, key)
+		}
+	}
+	return out
 }
 
 // validateGroupsForApply checks only the constraints relevant to the groups

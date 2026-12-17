@@ -1,6 +1,6 @@
 # SOLAKAKA SM809 Pro — Linux Tri-Mode Control
 
-A native Linux desktop configuration application for the **SOLAKAKA SM809 Pro
+A native Linux configuration application for the **SOLAKAKA SM809 Pro
 Tri-Mode MMO gaming mouse** (Elan `04F3`, Beken BK3633 firmware). It is built
 as `solakaka-sm809pro` and uses:
 
@@ -8,9 +8,10 @@ as `solakaka-sm809pro` and uses:
 - embedded HTML/CSS/JavaScript assets served by a token-protected loopback
   HTTP API;
 - a **Go** backend that talks to the mouse through Linux **hidraw**;
-- a protocol implementation ported from the reverse-engineered
-  [SM809-Control](https://github.com/maxim4ik163/SM809-Control) reference;
-- local profiles, macros, safety backups and an app-side write record;
+- a protocol reverse-engineered from 74 Windows **USBPcap** captures of the
+  vendor Windows application (69 wired, 5 over the 2.4 GHz receiver) and
+  verified on the physical wired mouse;
+- local profiles, firmware macros, safety backups and an app-side write record;
 - KDE/KWin pointer-setting integration, desktop notifications, KDE file
   dialogs, dark/light themes and an explicit `--mock` mode.
 
@@ -22,146 +23,223 @@ firmware.
 |---|---|
 | ![Keys page, light theme](docs/screenshots/keys-light.png) | ![Keys page, dark theme](docs/screenshots/keys-dark.png) |
 
-> The screenshots were captured in the explicit `--mock` development mode, so
-> they show the intentional **Demo** badge. They are not photographs of a
-> physical test run.
+> The screenshots are from the explicit `--mock` development mode and show the
+> intentional **Demo** badge. They are not photographs of a physical test run.
+> The dark theme also has [Performance](docs/screenshots/performance-dark.png),
+> [Lighting](docs/screenshots/lighting-dark.png) and
+> [Device](docs/screenshots/device-dark.png) captures.
 
 ## Status and verification
 
-**Physical hardware was not attached to the environment where this build and
-its automated tests were produced.** Protocol fixtures, mock tests and
-headless-browser UI tests pass, but they are not a substitute for physical
-verification. The application therefore reports verification honestly:
+**The physical wired `04f3:809e` mouse was attached to the environment where
+this build and its tests were produced.** The following were exercised on that
+mouse and read back from its flash:
 
-- Packet encoders are byte-for-byte tested against the reference project's
-  fixtures (`internal/sm809pro/testdata/ref.json`).
-- The reference PID group `04F3:026E/026F/026D` is documented by the reference
-  project. Its protocol evidence is strong; it has not been re-tested on a
-  physical mouse in this Linux build.
-- The physical SM809 Pro used for this project reports `04F3:809E/809F/809D`.
-  This group is **strongly suspected** to use the same protocol because of the
-  shared vendor and matching wired/dongle/Bluetooth suffix mapping, but the
-  reference repository does not document it. The application accepts it only
-  through a strict HID-descriptor and live read-only status gate.
-- Configuration writes are not enabled by VID:PID alone. A supported
-  identity, matching transport bus, vendor HID collection, report sizes for
-  input 4 and feature reports 5/6, a live command descriptor and a plausible
-  read-only status report are all required.
+- device detection, live HID descriptors and the compatibility gate;
+- the pushed **input report 4** status stream;
+- polling-rate write and read-back;
+- 18-button mapping (a button-1 round-trip; all 17 button captures are
+  byte-exact);
+- DPI X/Y stage write and read-back;
+- lighting mode 15 and RGB storage;
+- power, wake, lighting-off-while-moving, angle snap, motion sync and ripple;
+- LOD (command 5, 1 mm and 2 mm; the stored byte was read back);
+- a basic firmware macro upload, slot read-back and erase;
+- the read-only wired IAP config read.
 
-See [docs/PID_DISCREPANCY.md](docs/PID_DISCREPANCY.md) for the detailed
-investigation and the remaining hardware questions, and
-[docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md) for the feature matrix.
+The seven opt-in hardware round-trip tests all passed and restored the mouse to
+its original configuration. See
+[docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) and
+[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+
+**Captured through the 2.4 GHz receiver, but not hardware-tested in this
+environment:** `04f3:809f`. Captures 67–71 show the receiver using the same
+32-byte feature-report-6 command envelope, checksum, sequence and
+`GET_REPORT(6)` acknowledgement as the wired mouse, plus input-report-4 status.
+The receiver was captured applying DPI (command 2, X and Y), polling (command
+4), lift-off distance (command 5, 1 mm and 2 mm) and lighting (command 6);
+its status changed after the polling and lighting writes. Those four groups
+have direct 2.4 GHz capture evidence. Button mapping and macros, DPI colours,
+power/wake, sensor options and factory reset use the same shared encoders but
+have no receiver capture or receiver hardware test, so their 2.4 GHz behaviour
+remains **unverified**.
+
+**Out of scope:** Bluetooth (`04f3:809d`) configuration. The vendor software
+does not support customization over Bluetooth; this application identifies the
+identity but keeps the write gate closed and sends no configuration command
+over Bluetooth.
+
+**Not hardware-tested or captured:** Bluetooth, the visible LED effect,
+physical key/media output, complex macro events, wireless flash persistence
+and the factory-reset command through this application's UI.
+
+Packet encoders are compared byte-for-byte with the Windows captures
+(`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
+`usbpcap/`). The 74 captures contain 101 report-6 writes with valid checksums
+and 101 successful acknowledgements: 94 on the wired mouse and 7 on the 2.4 GHz
+receiver. The protocol is documented in
+[docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md) and
+[docs/USBPCAP_ANALYSIS.md](docs/USBPCAP_ANALYSIS.md).
 
 ## Supported USB identities
 
-| Connection mode | Reference PID | Reported physical PID | HID transport | Memory read |
-|---|---|---|---|---|
-| Wired USB | `04f3:026e` | `04f3:809e` | USB HID raw | Yes (read-only IAP) |
-| 2.4 GHz Wireless | `04f3:026f` | `04f3:809f` | USB HID raw (dongle) | No — the dongle would answer 0xBF itself |
-| Bluetooth | `04f3:026d` | `04f3:809d` | Bluetooth HID raw | No — wired-only IAP channel |
+| Connection mode | PID | HID transport | Status |
+|---|---|---|---|
+| Wired USB | `04f3:809e` | USB HID raw | Captured and hardware-verified |
+| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling, LOD and lighting captured in 67–71; not hardware-tested |
+| Bluetooth | `04f3:809d` | Bluetooth HID raw | Identified only; configuration is out of scope and the write gate stays closed |
 
-The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. The
-application groups all HID interfaces belonging to one USB/Bluetooth device so
-one physical mouse is not listed several times. If several target devices are
-present, it asks the user to choose instead of guessing.
+The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. All
+HID interfaces of one USB/Bluetooth device are grouped so one physical mouse
+is not listed several times. If several target devices are present, the
+application asks the user to choose instead of guessing. Only wired USB and
+the 2.4 GHz receiver can be configured.
 
 ## Features
 
 ### Device management and status
 
-- Automatic tri-mode detection from the HID identity and bus.
-- Read-only compatibility gate with per-check evidence.
-- Automatic disconnection/reconnection handling and mode switching.
-- Read-only status polling through feature report 5. The display shows the
-  connection mode, link state, DPI level, polling rate, sensor, lighting mode,
-  battery percentage, charging state and full-charge state.
+- Automatic detection from the HID identity and bus. Bluetooth is recognized
+  but not configurable.
+- Read-only compatibility gate with a live report descriptor and a live
+  status report.
+- The status is read from **input report 4** pushed by the mouse. Feature
+  report 5 is optional and only used if its bytes parse as a status; on the
+  physical wired mouse it returns a firmware string, not status.
+- The display shows connection mode, link state, DPI level, polling rate,
+  sensor, lighting mode, battery percentage, charging state and full-charge
+  state.
 - The reference project's 15-second link settle and battery smoothing; a
   missing or transient reading is never shown as a real percentage.
 - Multiple connected target devices are never auto-configured.
+- Disconnection, reconnection, permission errors, busy interfaces and status
+  timeouts are handled and reported.
+- **Restore factory defaults** sends the single captured command 15, requires
+  explicit confirmation, clears the app-side record for that device, refreshes
+  status and leaves local profiles untouched. It is available only while the
+  write gate is open. A wired read can then load the restored configuration
+  into a new local profile.
 
 ### Keys and buttons
 
-- All 16 physical buttons, with the actual SM809 Pro side-panel and top-button
-  layout mapped onto the supplied mouse photograph.
-- The verified reference action catalog: mouse buttons, keyboard keys and
-  modifier combinations, media and browser controls, DPI controls, DPI lock,
-  rapid fire, lighting toggle, disabled buttons and hardware macros.
+- **18 protocol buttons**, matching the Windows application: two 9-action
+  packets in the captured order. Buttons 17 and 18 are real assignments, not
+  padding.
+- The captured factory button table is implemented; the mouse photograph has
+  markers for all 18 buttons.
+- The action catalog includes mouse buttons, keyboard keys and modifier
+  combinations, media and browser controls, DPI controls, DPI lock, rapid
+  fire, lighting toggle, disabled buttons and firmware macros.
+- Mouse bits 32 and 64 are the captured defaults of buttons 17 and 18 and are
+  exposed as Wheel up / Wheel down (strongly inferred; the Windows labels were
+  not captured).
 - The primary Left Click (button 12) and Right Click (button 13) are locked by
-  the application's safety validation.
-- The exact two-packet vendor key order (nine buttons, then seven) is
-  implemented in `internal/sm809pro`.
+  this application's safety validation. The Windows application permits
+  reassigning the right button; this Linux build keeps both locked.
+- Hardware macros have their own slot mapping; buttons 17 and 18 are not
+  offered macro assignments because no slot mapping was verified for them.
 - Per-button labels come from the protocol action codes, not from position.
 
 ### Hardware macros
 
-- Create, edit, delete, and assign macros to buttons.
+- Create, edit, delete, and assign macros to buttons 1–16.
 - Keyboard/mouse key-down and key-up events, delays, execute-while-held,
   repeat-N-times and until-any-key modes.
-- The firmware limits (15 packets × 25 bytes, 125 actions, delays up to
-  4095 ms) are enforced.
-- Cursor movement is deliberately not exposed. The reference project
-  confirmed the stock firmware loses those events.
+- Firmware limits: 15 packets × 25 bytes, 125 actions, delays up to 4095 ms.
+- Cursor movement is deliberately not exposed. The reference project confirmed
+  the stock firmware loses those events.
+- The supplied Windows captures contain no macro operation; the layout comes
+  from the reference project. A basic keyboard macro upload, read-back and
+  erase were verified on the physical mouse. Complex event types, repeat modes
+  and the button-16 slot were not individually tested.
+- Macros are stored and executed by the mouse firmware. The application does
+  not intercept or replay input on the host.
 
 ### DPI and performance
 
-- Up to six DPI stages and an active stage.
-- Eight DPI-stage colours (the stage-colour command sends the full palette).
-- Sensor type is read from the mouse; step size, minimum, maximum and default
-  stages come from the vendor sensor table. PAW3311 limits are not applied to
-  every sensor.
+- Up to six DPI stages and an active stage. The device's captured 18-button
+  layout has eight storage slots; unused slots are sent as zero.
+- Eight DPI-stage colours.
+- Sensor type, step, limits and defaults are read from the live status and the
+  vendor sensor table. The Windows application accepts **100 DPI** on the
+  PAW3311; this build uses that minimum for the PAW3311 and conservative
+  reference minimums for other sensors.
 - Hardware polling rates are offered only when the status report's max-rate
   field supports them.
-- Lift-off distance (1/2 mm), angle snap, motion sync, ripple control, wake on
+- Lift-off distance (1 mm or 2 mm), angle snap, motion sync, ripple control, wake on
   movement, lighting-off-while-moving and sleep time.
+- LOD uses command 5 with the captured 0x01/0x02 value and 0xFF padding.
+  USBPcap 70 and 71 captured the vendor application changing it over the
+  2.4 GHz receiver, and USBPcap 72 and 73 captured the same change on the
+  wired mouse. No status field reports LOD and no capture contains a LOD read;
+  on wired USB the stored value is read from flash offset `0x76` through the
+  IAP path. The stored value was hardware-verified on the wired mouse. The
+  2.4 GHz receiver cannot read the settings flash, so LOD is write-only there.
+- Mouse movement speed, scroll speed and double-click speed are KDE pointer
+  settings on the host, not mouse firmware.
 
 ### Lighting
 
-- The eleven SM809 lighting modes (Off plus modes 1–10) and no controls that
-  have no effect in this lighting scheme.
+- The captured lighting modes: Off, Twinkling stars, Colorful streaming,
+  Seven-color stretch, Seven-color flashing, Colorful breathing, Explosion
+  flash, Colorful coverage, and **Always on** (mode 15).
+- The Always-on RGB colour is stored by the mouse and read back. Effect modes
+  keep the last stored colour.
+- The opaque brightness/speed and direction bytes sent by the Windows
+  application are preserved but not exposed as controls, because no capture
+  varies them. The factory values differ slightly from the captured
+  application defaults; both are documented.
 - DPI indicator colours are separate performance controls.
 - Optional lighting-zone writes are not exposed: stock firmware stores but
-  ignores command 10, and the reference zone split needs an optional firmware
-  patch that this application does not create or flash.
+  ignores command 10, and the reference zone split needs a firmware patch that
+  this application does not create or flash.
 
 ### Read-only mouse memory
 
-- The wired-only IAP channel (feature report `0xBF`) is used only with
-  zero write length and command 0, with read-only requests.
-- The settings and macro sectors are read twice and compared. A successful read
-  creates a new local profile; it does not activate it.
-- The dongle and Bluetooth are refused for memory reads.
-- Optional lighting-zone firmware presence is detected read-only. No firmware
-  update, bootloader entry or IAP write is implemented.
+- The wired-only IAP channel (feature report `0xBF`) is used only with zero
+  write length and command 0.
+- The settings sector is read twice and compared. The captured layout is
+  **0x87 meaningful bytes** with 18 buttons and lighting RGB, not the 0x81-byte
+  16-button layout of the web-driver reference.
+- The settings and macro slots are decoded; the optional lighting-zone patch
+  signature is checked read-only. A successful read creates a new local
+  profile; it does not activate it.
+- The dongle is refused for memory reads. Bluetooth is not configurable at all.
+- No firmware update, bootloader entry or IAP write is implemented.
 
 ### Profiles, storage and API
 
-- Profiles store buttons, macros, DPI, polling/sensor settings and lighting.
-  The project uses its own `solakaka-sm809pro` XDG paths and does not migrate
-  or import profiles from the original Holtek application.
+- Profiles store buttons, macros, DPI, polling/sensor settings, power and
+  lighting. The project uses its own `solakaka-sm809pro` XDG paths.
 - Create, rename, duplicate, delete, reset, import/export, activate and backup
   restore. Profile switching is local and never writes the mouse.
+- Schema-1 profiles are migrated from 16 to 18 buttons; old lighting modes
+  8/9/10 become mode 15 with the corresponding colour.
 - Atomic JSON store with full-store backups.
-- An app-side journal records the last acknowledged command groups per device.
+- An app-side journal records acknowledged command groups per device.
   Unchanged groups are skipped; the journal is not a live read or a flash
-  persistence proof.
+  persistence proof. A factory reset clears that device's record because the
+  old signatures no longer describe the mouse.
 - Token-protected loopback API, single-instance lock and structured logs.
+- The production GUI does not display protocol diagnostics or reverse
+  engineering notes; those are available through `--diagnostics` and logs.
 
 ### Linux integration
 
-- udev `uaccess` rule for all six target HID identities.
+- udev rules granting read/write access (`MODE="0666"`) to the USB device
+  nodes and HIDRAW nodes for all three target identities.
 - GTK/WebKit window, KDE/KWin pointer settings, KDE dialogs and notifications.
-- System/macOS/Windows pointer concepts are not introduced; no Windows-only
-  dependency and no Wine.
 - App icon and desktop entry for Arch packaging.
 
 ## Not exposed
 
 - Firmware flashing, bootloader entry and IAP write/erase operations.
-- Factory reset (protocol command 15).
 - Hardware lighting-zone writes (command 10).
 - Hidden key-debounce command 9.
 - Cursor movement in macros.
 - Onboard-profile switching; this application manages local profiles.
+- Bluetooth configuration. Only wired USB and the 2.4 GHz receiver are
+  supported connection paths.
 
 ## Build and install
 
@@ -173,7 +251,7 @@ sudo pacman -S --needed go gcc pkgconf gtk3 webkit2gtk-4.1 libnotify kdialog kco
 
 Arch's `go` package tracks the latest stable Go release. This project requires
 **Go 1.27 or newer**; see [docs/BUILD.md](docs/BUILD.md) for the toolchain
-setup and the complete build details.
+setup and complete build details.
 
 Build:
 
@@ -182,11 +260,15 @@ go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
 ```
 
 Install the udev rule once (system operation; the GUI itself must not run as
-root), then reconnect the mouse:
+root), then reconnect the mouse. The installer writes explicit USB and HIDRAW
+`MODE="0666"` rules for the three supported `04f3` identities, reloads udev and
+triggers both subsystems:
 
 ```bash
 sudo ./packaging/install-udev.sh
 ```
+
+See [docs/INSTALLATION.md](docs/INSTALLATION.md#verify-device-permissions).
 
 Run:
 
@@ -194,9 +276,7 @@ Run:
 ./solakaka-sm809pro
 ```
 
-More detail: [docs/BUILD.md](docs/BUILD.md) and
-[docs/INSTALLATION.md](docs/INSTALLATION.md). The Arch package can be built
-with `./packaging/build-package.sh`.
+The Arch package can be built with `./packaging/build-package.sh`.
 
 ## Command line
 
@@ -205,7 +285,7 @@ with `./packaging/build-package.sh`.
 ./solakaka-sm809pro --mock           # explicit demo mode; no hardware access
 ./solakaka-sm809pro --serve          # local UI without a native window
 ./solakaka-sm809pro --diagnostics    # read-only JSON report
-./solakaka-sm809pro --probe-status   # one read-only feature-report 5 poll
+./solakaka-sm809pro --probe-status   # one read-only status read (input report 4)
 ./solakaka-sm809pro --version
 ```
 
@@ -221,18 +301,20 @@ sends no configuration packet.
 - The UI save action is local. **Apply to mouse** is the explicit write action.
   Its requests require `acknowledge: true`.
 - Before every write the backend re-scans the HID devices and re-verifies the
-  live descriptor, identity and link state on the open handle.
+  live descriptor, identity and link state.
 - Local profile and journal backups are made before a device write.
 - A group is recorded only after every packet in it received the firmware's
-  acknowledgement (feature report 6, byte 1 == 1). A group failure leaves the
+  acknowledgement (feature report 6, byte 1 == 1). A failed group leaves the
   previous record untouched and is reported as an unknown device state.
 - Retries resend the identical packet with the identical sequence number. The
-  firmware ignores a duplicate immediately previous sequence, making that retry
-  safe. A failed `SET_REPORT` does not read a possibly stale acknowledgement.
-- The write result says **firmware acknowledged**; it never claims that flash
-  persistence or the physical effect was verified.
-- Sequence numbers are 1–255, numbered with the same `1..255` rolling rule as
-  the reference, and the high-water mark is persisted before sending.
+  firmware ignores a duplicate immediately previous sequence, making that
+  retry safe. A failed `SET_REPORT` does not read a possibly stale
+  acknowledgement.
+- The write result says the mouse confirmed the settings; it never claims that
+  flash persistence or the physical effect was verified by the write operation.
+  The hardware tests read the flash back separately.
+- Sequence numbers are 1–255, numbered with the same rolling rule as the
+  captures, and the high-water mark is persisted before sending.
 - The application refuses to run as root and never detaches kernel drivers.
 
 ## Testing
@@ -241,27 +323,32 @@ sends no configuration packet.
 go test ./...
 go vet ./...
 
+# Opt-in physical tests; they write the mouse and restore it:
+SM809PRO_HARDWARE_TEST=1 go test -tags hardware ./internal/device \
+  -run TestHardware -v -count=1
+
 # Optional, requires Firefox + geckodriver on PATH:
 GECKODRIVER=/path/to/geckodriver python3 tests/ui_smoke.py
 ```
 
-The protocol suite compares generated packets byte-for-byte with the
-reference fixtures. The Linux HID tests cover enumeration, grouping, access and
-role selection. The store tests cover profiles, macros, sequences, backups and
-the journal. API tests cover authentication, explicit acknowledgement, active
-profiles, group selection, diff skipping, forced writes, closed write gates and
-partial acknowledgements. The UI was exercised with headless Firefox/WebDriver.
-See [docs/TESTING.md](docs/TESTING.md) and
-[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
-
-Open protocol/verification questions and a controlled physical test plan are in
-[docs/HARDWARE_VERIFICATION.md](docs/HARDWARE_VERIFICATION.md).
+The protocol suite compares generated packets byte-for-byte with the Windows
+captures. The Linux HID tests cover enumeration, grouping, access and role
+selection. The store tests cover profiles, macros, sequences, backups,
+migration and the journal. API tests cover authentication, explicit
+acknowledgement, active profiles, group selection, diff skipping, forced
+writes, closed write gates and partial acknowledgements. The hardware suite
+is documented in [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md). The UI
+was exercised with headless Firefox/WebDriver in mock mode. See
+[docs/TESTING.md](docs/TESTING.md) and [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
 ## Documentation
 
+- [Captured USB protocol](docs/USB_PROTOCOL.md)
+- [USBPcap analysis](docs/USBPCAP_ANALYSIS.md)
+- [Feature support](docs/FEATURE_SUPPORT.md)
+- [Hardware testing and results](docs/HARDWARE_TESTING.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Protocol](docs/PROTOCOL.md)
-- [PID discrepancy investigation](docs/PID_DISCREPANCY.md)
+- [Reference protocol note](docs/PROTOCOL.md)
 - [Hardware and feature support](docs/HARDWARE_SUPPORT.md)
 - [Build](docs/BUILD.md)
 - [Installation and udev](docs/INSTALLATION.md)
@@ -274,8 +361,9 @@ Open protocol/verification questions and a controlled physical test plan are in
 
 ## Licence and attribution
 
-This project is MIT licensed. The protocol implementation and packet fixtures
-are derived from the MIT-licensed
+This project is MIT licensed. The packet-layout knowledge is derived from the
+supplied Windows USBPcap captures and, for commands the captures do not
+exercise, from the MIT-licensed
 [SM809-Control](https://github.com/maxim4ik163/SM809-Control) project. The
 Linux application architecture and GTK/WebKitGTK integration started from the
 user's base

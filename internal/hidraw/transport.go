@@ -3,11 +3,13 @@
 package hidraw
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -70,6 +72,17 @@ func OpenRead(path string) (*Handle, error) {
 	return &Handle{file: f, path: path}, nil
 }
 
+// OpenInput opens a hidraw node for decoding the device's input-report
+// stream. The node is non-blocking; ReadInput waits for reports with a
+// context deadline. Feature ioctls are not used on this handle.
+func OpenInput(path string) (*Handle, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, classify(err)
+	}
+	return &Handle{file: f, path: path}, nil
+}
+
 // Close closes the handle.
 func (h *Handle) Close() error {
 	if h == nil || h.file == nil {
@@ -114,6 +127,11 @@ func (h *Handle) ReportDescriptor() ([]byte, error) {
 		return nil, fmt.Errorf("hidraw: report descriptor size %d is invalid", size)
 	}
 	var rd reportDescriptor
+	// The kernel reads descriptor->size as the caller's buffer size and
+	// rejects a value that does not match the device's descriptor size. A zero
+	// size made earlier versions fail (or silently return zero bytes), which
+	// closed the live compatibility gate on real hardware.
+	rd.Size = uint32(size)
 	if err := ioctl(h.file.Fd(), hidIOCGetDesc, unsafe.Pointer(&rd)); err != nil {
 		return nil, classify(err)
 	}
@@ -167,9 +185,45 @@ func (h *Handle) GetFeature(reportID byte, dataLen int) ([]byte, error) {
 	return buf, nil
 }
 
+// ReadInput waits for one interrupt-IN input report and returns the report
+// including its report ID. The mouse pushes input report 4 (status) roughly
+// every five seconds; callers should pass a context with a deadline. Reports
+// for other IDs (the vendor interface also carries keyboard, consumer and
+// system-control reports) are returned unchanged and filtered by the caller.
+func (h *Handle) ReadInput(ctx context.Context) ([]byte, error) {
+	if h == nil || h.file == nil {
+		return nil, ErrNotFound
+	}
+	if err := syscall.SetNonblock(int(h.file.Fd()), true); err != nil {
+		return nil, classify(err)
+	}
+	buf := make([]byte, 64)
+	for {
+		n, err := syscall.Read(int(h.file.Fd()), buf)
+		if n > 0 {
+			return append([]byte(nil), buf[:n]...), nil
+		}
+		if err == nil {
+			return nil, ErrDisconnected
+		}
+		if err == syscall.EINTR {
+			continue
+		}
+		if err == syscall.EAGAIN || err == syscall.EWOULDBLOCK {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(20 * time.Millisecond):
+			}
+			continue
+		}
+		return nil, classify(err)
+	}
+}
+
 // GetInputReport requests one input report through HIDIOCGINPUT. Not every
 // transport supports GET_INPUT; Bluetooth in particular may fail or block, so
-// the application polls feature report 5 for status instead.
+// the application reads the input-report stream instead.
 func (h *Handle) GetInputReport(reportID byte, dataLen int) ([]byte, error) {
 	if h == nil || h.file == nil {
 		return nil, ErrNotFound

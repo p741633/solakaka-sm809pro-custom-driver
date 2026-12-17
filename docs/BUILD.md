@@ -127,13 +127,16 @@ sudo ./packaging/install-udev.sh
 ```
 
 It installs `/etc/udev/rules.d/70-solakaka-sm809pro.rules`, reloads udev and
-triggers hidraw/04f3 USB devices. The `uaccess` tag grants the active desktop
-user access to the target hidraw nodes. The rule covers all six identities:
+triggers hidraw/04f3 USB devices. Explicit USB and HIDRAW rules set
+`MODE="0666"` for the matching nodes. The rule covers the three target
+identities:
 
-- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group);
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (reported physical group).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (wired 809e has been hardware-tested;
+  2.4 GHz 809f is covered by USBPcap 67–71 but not hardware-tested; Bluetooth
+  809d is identified only, has no capture, and is not configurable).
 
-See [INSTALLATION.md](INSTALLATION.md).
+See [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the
+permission verification commands.
 
 ## Notes
 

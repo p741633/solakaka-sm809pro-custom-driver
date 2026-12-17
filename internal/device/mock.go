@@ -67,7 +67,7 @@ func (m *MockBackend) Verify(ctx context.Context, d RawDevice) Verification {
 func mockStatus() sm809pro.Status {
 	return sm809pro.Status{
 		Valid: true, ReportID: 5, Link: true,
-		DPILevel: 1, PollingCode: 1, PollingHz: 1000,
+		DPILevel: 1, PollingCode: 2, PollingHz: 500,
 		BatteryValid: false, Battery: 0, Charge: sm809pro.ChargeUnknown,
 		LightingMode: 2, MaxPollingCode: 1, MaxPollingHz: 1000,
 		Sensor: 0x11, SensorName: "PAW3311", SensorKnown: true,
@@ -88,13 +88,9 @@ func (m *MockBackend) ApplyGroups(ctx context.Context, d RawDevice, groups []Com
 	if err := ctx.Err(); err != nil {
 		return ApplyResult{Err: err}
 	}
-	known := map[string]bool{}
-	for _, k := range sm809pro.AllGroups {
-		known[k] = true
-	}
 	var completed []string
 	for _, g := range groups {
-		if !known[g.Key] {
+		if !sm809pro.IsKnownGroup(g.Key) {
 			return ApplyResult{CompletedGroups: completed, FailedGroup: g.Key, Err: errors.New("unknown command group")}
 		}
 		m.mu.Lock()

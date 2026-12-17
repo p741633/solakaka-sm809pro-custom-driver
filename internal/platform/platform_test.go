@@ -62,7 +62,7 @@ func TestPathsRespectXDGOverrides(t *testing.T) {
 	}
 }
 
-func TestUdevRuleGrantsAccessRequiresActiveUaccessLine(t *testing.T) {
+func TestUdevRuleGrantsAccessRequiresActiveAccessRule(t *testing.T) {
 	good := "# comment\nSUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"04f3\", ATTRS{idProduct}==\"809e\", TAG+=\"uaccess\""
 	if !ruleGrantsAccess(good) {
 		t.Fatal("valid uaccess rule was not recognized")
@@ -72,7 +72,10 @@ func TestUdevRuleGrantsAccessRequiresActiveUaccessLine(t *testing.T) {
 		t.Fatal("commented-out rule was treated as active")
 	}
 	if ruleGrantsAccess(`SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e"`) {
-		t.Fatal("rule without uaccess was accepted")
+		t.Fatal("rule without an access mode or uaccess tag was accepted")
+	}
+	if !ruleGrantsAccess(`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e", MODE="0666"`) {
+		t.Fatal("MODE=0666 hidraw rule was not recognized")
 	}
 	if ruleGrantsAccess(`SUBSYSTEM=="usb", ATTR{idVendor}=="04d9", ATTR{idProduct}=="a09f", TAG+="uaccess"`) {
 		t.Fatal("old Holtek identity was accepted as SM809 Pro coverage")
@@ -108,11 +111,35 @@ func TestBundledUdevRuleCoversAllTargetIdentities(t *testing.T) {
 	}
 	text := string(raw)
 	if !ruleGrantsAccess(text) {
-		t.Fatal("bundled udev rule was not recognized as hidraw uaccess coverage")
+		t.Fatal("bundled udev rule was not recognized as hidraw access coverage")
 	}
-	for _, pid := range []string{"026E", "026F", "026D", "809E", "809F", "809D"} {
-		if !strings.Contains(text, pid) {
-			t.Errorf("bundled udev rule is missing PID %s", pid)
+	expected := []string{
+		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809e", MODE="0666"`,
+		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809f", MODE="0666"`,
+		`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809d", MODE="0666"`,
+		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e", MODE="0666"`,
+		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809f", MODE="0666"`,
+		`KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809d", MODE="0666"`,
+	}
+	for _, rule := range expected {
+		if got := strings.Count(text, rule+"\n"); got != 1 {
+			t.Errorf("bundled udev rule count for %q = %d, want 1", rule, got)
+		}
+	}
+	activeLines := 0
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		activeLines++
+	}
+	if activeLines != len(expected) {
+		t.Errorf("bundled udev rule has %d active lines, want %d", activeLines, len(expected))
+	}
+	for _, old := range []string{"TAG+=\"uaccess\"", "KERNELS=="} {
+		if strings.Contains(text, old) {
+			t.Errorf("bundled udev rule still contains obsolete %q", old)
 		}
 	}
 }

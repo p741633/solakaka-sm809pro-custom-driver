@@ -43,7 +43,7 @@ func run() int {
 		showVersion = flag.Bool("version", false, "print the application version")
 		mockMode    = flag.Bool("mock", false, "use the explicit mock device (no hardware access)")
 		diagnostics = flag.Bool("diagnostics", false, "print a JSON diagnostic report and exit")
-		probeStatus = flag.Bool("probe-status", false, "perform one read-only feature-report 5 status poll and print it as JSON")
+		probeStatus = flag.Bool("probe-status", false, "perform one read-only status read (input report 4; feature report 5 only as a validated fallback) and print it as JSON")
 		serveOnly   = flag.Bool("serve", false, "serve the UI on loopback without opening a native window")
 		debugWeb    = flag.Bool("debug-webview", false, "enable WebKit developer extras")
 	)
@@ -54,9 +54,9 @@ Usage:
   solakaka-sm809pro [flags]
 
 Targets:
-  wired USB       04f3:809e (reported hardware) or 04f3:026e (reference PID)
-  2.4 GHz dongle  04f3:809f (reported hardware) or 04f3:026f (reference PID)
-  Bluetooth       04f3:809d (reported hardware) or 04f3:026d (reference PID)
+  wired USB       04f3:809e (captured, including LOD in USBPcap 72-73; hardware-verified)
+  2.4 GHz dongle  04f3:809f (captured in USBPcap 67-71 for DPI/polling/LOD/lighting; not hardware-tested)
+  Bluetooth       04f3:809d (identified only; configuration is out of scope)
 
 The application runs as a normal desktop user. Install the bundled udev rule
 once to allow access to the hidraw configuration nodes; never run it as root.
