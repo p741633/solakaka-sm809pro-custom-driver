@@ -12,7 +12,9 @@ SOLAKAKA SM809 Pro connected by USB:
   (the device nodes were `0666` for the vendor interface).
 
 Physical verification of the wireless dongle and Bluetooth was **not**
-available. Their status is documented in
+available. The receiver's protocol is covered by USBPcap 67–69, but no write
+through it has been exercised by this application on hardware. The status is
+documented in
 [FEATURE_SUPPORT.md](FEATURE_SUPPORT.md).
 
 ## Read-only checks
@@ -100,13 +102,15 @@ go vet ./...
 ```
 
 `internal/sm809pro/usbpcap_test.go` compares the production encoders byte for
-byte with the 67 Windows captures, validates every captured checksum and
-acknowledgement, parses every captured input report 4, checks the 18-button
-order on all 17 key captures, and checks that commands 5, 9, 10, 16 and 17 are
-absent from the captures. `internal/sm809pro/memory_test.go` decodes the real
-flash dump and the reference macro slot. The `web` package tests ensure the
-production UI does not expose protocol diagnostics or reverse-engineering
-notes.
+byte with the 70 Windows captures (67 wired, 3 receiver), validates every
+captured checksum and acknowledgement, parses every captured input report 4,
+checks the 18-button order on all 17 key captures, checks the receiver
+identity/descriptor and its DPI/polling/lighting writes, and checks that
+commands 5, 9, 10, 16 and 17 are absent from the captures. It also checks that
+the receiver captures contain no keys, DPI-colour, power, sensor, reset or
+macro commands. `internal/sm809pro/memory_test.go` decodes the real flash dump
+and the reference macro slot. The `web` package tests ensure the production UI
+does not expose protocol diagnostics or reverse-engineering notes.
 
 The optional browser smoke test is described in
 [TESTING.md](TESTING.md#ui-smoke-test). It runs in mock mode and is not hardware
@@ -125,8 +129,9 @@ mouse:
 4. A macro's real key output, its repeat modes and a delay event.
 5. The visible DPI change at each stage and the DPI indicator colours.
 6. Persistence after unplug/reconnect and after a host restart.
-7. The 2.4 GHz dongle and Bluetooth modes: status, link, write acknowledgement
-   and settings persistence.
+7. The 2.4 GHz receiver: status, link, write acknowledgement and persistence
+   for every shared group, especially the groups without receiver captures.
+8. Bluetooth: status, link, write acknowledgement and persistence.
 
 ## Capturing more evidence
 
@@ -140,6 +145,7 @@ Additional USBPcap evidence would settle the open questions:
   operation.
 - Capture a `GET_FEATURE(5)` call, if any Windows tool uses one.
 
-Use the same bus-wide USBPcap method and run `tools/usbpcap_extract.py`; the
-extractor currently targets `04f3:809e` and can be adapted to the additional
-identities.
+Use the same bus-wide USBPcap method and run `tools/usbpcap_extract.py`. The
+extractor recognises the USB identities `04f3:809e` (wired) and `04f3:809f`
+(2.4 GHz receiver); a Bluetooth-only capture would still need a new transport
+path in the extractor.

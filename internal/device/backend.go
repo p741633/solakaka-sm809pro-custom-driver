@@ -196,7 +196,7 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 		add("HID transport bus matches the PID's connection mode", false, "identity is not in the supported list")
 	}
 	protocolSupported := idOK && id.ProtocolSupported()
-	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the 04f3:809x PID group"
+	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the 04f3:809x PID group; the 04f3:809f receiver uses the same feature-6 command and input-4 status layout"
 	if !idOK {
 		protocolDetail = "identity is not supported"
 	} else if !protocolSupported {

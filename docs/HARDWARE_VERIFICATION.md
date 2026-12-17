@@ -15,7 +15,11 @@ in [HARDWARE_TESTING.md](HARDWARE_TESTING.md). In summary:
   18-button configuration layout.
 
 The 2.4 GHz dongle (`04f3:809f`) and Bluetooth (`04f3:809d`) were **not**
-available. They remain unverified.
+available for hardware testing. The dongle's protocol is covered by USBPcap
+67–69 (same feature-6 command/acknowledgement and input-4 status; DPI, polling
+and lighting writes), but no write through it was performed by this
+application and its flash persistence remains unverified. Bluetooth has no
+capture or hardware evidence.
 
 ## Before connecting or writing
 
@@ -79,7 +83,8 @@ mouse:
 4. A macro's real key output, repeat modes and a delay event.
 5. Persistence after unplug/reconnect and after a host restart.
 6. The 2.4 GHz dongle: detection, link, status, a write acknowledgement and
-   persistence.
+   persistence. Captures 67–69 cover the command path for DPI, polling and
+   lighting but are not a hardware test of this application.
 7. Bluetooth: detection, link, status, a write acknowledgement and
    persistence.
 

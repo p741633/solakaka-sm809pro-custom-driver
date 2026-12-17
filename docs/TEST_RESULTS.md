@@ -38,10 +38,23 @@ Result: exit code 0 for every package.
 
 The protocol suite now includes:
 
-- `TestUSBPcapFixtureIntegrity` — 67 captures, 92 report-6 SET requests, all
-  checksums match the production checksum function, all 92 acknowledgement
-  reads are `06 01…`, all 147 input-report-4 records parse, and the command
-  list contains 1/2/3/4/6/7/8/15 but not 5/9/10/16/17.
+- `TestUSBPcapFixtureIntegrity` — 70 captures (67 wired, 3 receiver), 97
+  report-6 SET requests, all checksums match the production checksum
+  function, all 97 acknowledgement reads are `06 01…`, all 157
+  input-report-4 records parse, and the command list contains
+  1/2/3/4/6/7/8/15 but not 5/9/10/16/17. Each capture also records the
+  target device descriptor, configuration descriptor and connection mode.
+- `TestWirelessCapturesIdentifyTheReceiver` — checks `04f3:809f`, the wireless
+  mode, the USB bus, the same two-interface configuration descriptor as the
+  wired mouse and that the wireless mode refuses the wired IAP read.
+- `TestWirelessEncodersMatchCapturedCommands` — byte-for-byte comparisons for
+  receiver DPI X/Y (capture 67), the lighting refresh (67), polling (68) and
+  lighting mode 1 (69).
+- `TestWirelessCaptureEvidenceScope` and
+  `TestWirelessStatusReportsConfirmAppliedChanges` — the receiver captures
+  contain only commands 2, 4 and 6, their acknowledgements are `06 01…`, the
+  status layout matches the wired one and the polling/lighting status fields
+  change after the writes.
 - `TestEncodersMatchCapturedCommands` — byte-for-byte comparisons for reset,
   DPI X/Y, the 100-DPI minimum, DPI colours, polling, three lighting cases,
   power (wake and sleep) and sensor options.
@@ -176,5 +189,6 @@ The wired `04f3:809e` results are:
 
 Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the visible
 LED output, the physical key/media output, complex macro events and the
-wireless persistence paths. See
+wireless persistence paths. The receiver's command protocol is covered by
+USBPcap 67–69, but no receiver write was performed by this application. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

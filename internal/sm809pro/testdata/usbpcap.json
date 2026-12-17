@@ -2,14 +2,20 @@
  "source": "Windows USBPcap captures supplied with the project",
  "target": {
   "vid": "04f3",
-  "pid": "809e"
+  "pids": {
+   "809e": "wired",
+   "809f": "wireless24"
+  }
  },
- "captureCount": 67,
+ "captureCount": 70,
  "captures": [
   {
    "file": "00-charging-status.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [],
    "feature6Reads": [],
    "statusReports": [
@@ -81,12 +87,16 @@
      "frame": 87,
      "data": "0401000400010600011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "01-restore-default.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -109,12 +119,16 @@
      "frame": 61,
      "data": "0401010200010200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "02-keep-motion-wakeup-unchecked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -137,12 +151,16 @@
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "03-keep-motion-wakeup-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -165,12 +183,16 @@
      "frame": 57,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "04-lighting-off-while-mouse-move-unchecked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -193,12 +215,16 @@
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "05-lighting-off-while-mouse-move-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -221,12 +247,16 @@
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "06-dpi[2]-1600-to-24000[max].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -262,12 +292,16 @@
      "frame": 67,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "07-dpi[2]-24000[max]-to-100[min].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 61,
@@ -307,12 +341,16 @@
      "frame": 69,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "08-dpi[2]-100[min]-to-1600.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -348,12 +386,16 @@
      "frame": 67,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "09-dpi[2]-1600-color-blue-to-green.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 61,
@@ -384,12 +426,16 @@
      "frame": 65,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "10-dpi[2]-1600-color-green-to-red.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -412,12 +458,16 @@
      "frame": 57,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "11-dpi[2]-1600-color-red-to-rgb[255-0-128].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -444,12 +494,16 @@
      "frame": 63,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "12-dpi[2]-1600-color-rgb[255-0-128]-to-blue.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -472,12 +526,16 @@
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "13-dpi[2]-1600-blue-to-dpi[3]-2400-green.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -509,12 +567,16 @@
      "frame": 65,
      "data": "0401020200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "14-dpi[3]-2400-green-to-dpi[4]-3200-yellow.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -546,12 +608,16 @@
      "frame": 65,
      "data": "0401030200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "15-dpi[4]-3200-yellow-to-dpi[5]-6400-aqua.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -587,12 +653,16 @@
      "frame": 67,
      "data": "0401040200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "16-dpi[5]-6400-aqua-to-dpi[6]-16000-pink.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -624,12 +694,16 @@
      "frame": 65,
      "data": "0401050200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "17-dpi[6]-16000-pink-to-dpi[1]-1200-red.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -657,12 +731,16 @@
      "frame": 55,
      "data": "0401050200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "18-dpi[1]-1200-red-to-dpi[2]-1600-blue.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -690,12 +768,16 @@
      "frame": 55,
      "data": "0401000200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "19-color-[colorful breath]-to-[seven color-explosion flash].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 55,
@@ -714,12 +796,16 @@
      "frame": 59,
      "data": "0401010200020600011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "20-color-[seven color-explosion flash]-to-[colorful-coverage].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -742,12 +828,16 @@
      "frame": 61,
      "data": "0401010200020700011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "21-color-[colorful-coverage]-to-[off].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -770,12 +860,16 @@
      "frame": 61,
      "data": "0401010200020000011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "22-color-[off]-to-[light alway on-aqua].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 57,
@@ -802,12 +896,16 @@
      "frame": 63,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "23-color-[light alway on-aqua]-to-[light alway on-green].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 59,
@@ -830,12 +928,16 @@
      "frame": 57,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "24-color-[light alway on-green]-to-[light alway on-yellow].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -862,12 +964,16 @@
      "frame": 57,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "25-color-[light alway on-yellow]-to-[light alway on-blue].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -890,12 +996,16 @@
      "frame": 55,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "26-color-[light alway on-blue]-to-[stars twinkle].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -914,12 +1024,16 @@
      "frame": 51,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "27-color-[stars twinkle]-to-[colorful streaming].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -942,12 +1056,16 @@
      "frame": 55,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "28-color-[colorful streaming]-to-[seven color stretch].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -970,12 +1088,16 @@
      "frame": 55,
      "data": "0401010200020300011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "29-color-[seven color stretch]-to-[seven color flashing].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -994,12 +1116,16 @@
      "frame": 49,
      "data": "0401010200020300011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "30-color-[seven color flashing]-to-[colorful breath].pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1022,12 +1148,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "31-polling-rate-500hz-to-1000hz.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1046,12 +1176,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "32-polling-rate-1000hz-to-125hz.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -1070,12 +1204,16 @@
      "frame": 53,
      "data": "0401010800020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "33-polling-rate-125hz-to-250hz.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -1094,12 +1232,16 @@
      "frame": 53,
      "data": "0401010400020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "34-polling-rate-250hz-to-500hz.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1122,12 +1264,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "35-power-down-time-20min-to-10min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -1146,12 +1292,16 @@
      "frame": 53,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "36-power-down-time-10min-to-8min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1174,12 +1324,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "37-power-down-time-8min-to-5min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1202,12 +1356,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "38-power-down-time-5min-to-4min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1230,12 +1388,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "39-power-down-time-4min-to-3min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1258,12 +1420,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "40-power-down-time-3min-to-2min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -1282,12 +1448,16 @@
      "frame": 53,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "41-power-down-time-2min-to-1min.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1310,12 +1480,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "42-motion-sync-unchecked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1338,12 +1512,16 @@
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "43-angle-snap-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1362,12 +1540,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "44-angle-snap-unchecked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1386,12 +1568,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "45-ripple-control-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1410,12 +1596,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "46-ripple-control-unchecked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1434,12 +1624,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "47-motion-sync-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -1458,12 +1652,16 @@
      "frame": 53,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "48-motion-sync-checked-and-ripple-control-checked.pcapng",
    "targetAddress": 26,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1482,12 +1680,16 @@
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "49-button[1]-to-a.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1523,12 +1725,16 @@
      "frame": 61,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "50-button[2]-to-b.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1560,12 +1766,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "51-button[3]-to-c.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1597,12 +1807,16 @@
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "52-button[4]-to-d.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1634,12 +1848,16 @@
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "53-button[5]-to-e.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1671,12 +1889,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "54-button[6]-to-f.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 55,
@@ -1708,12 +1930,16 @@
      "frame": 53,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "55-button[7]-to-g.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1745,12 +1971,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "56-button[8]-to-h.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1786,12 +2016,16 @@
      "frame": 61,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "57-button[9]-to-i.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1823,12 +2057,16 @@
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "58-button[10]-to-j.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1864,12 +2102,16 @@
      "frame": 61,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "59-button[11]-to-k.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -1901,12 +2143,16 @@
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "60-button[13]-to-l.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1938,12 +2184,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "61-button[14]-to-m.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -1975,12 +2225,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "62-button[15]-to-n.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -2016,12 +2270,16 @@
      "frame": 61,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "63-button[16]-to-o.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -2057,12 +2315,16 @@
      "frame": 61,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "64-button[17]-to-p.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 51,
@@ -2094,12 +2356,16 @@
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "65-button[18]-to-q.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 53,
@@ -2131,12 +2397,16 @@
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
   },
   {
    "file": "66-restore-default.pcapng",
    "targetAddress": 28,
    "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
    "sets": [
     {
      "frame": 49,
@@ -2155,7 +2425,138 @@
      "frame": 53,
      "data": "0401010264020200011100010000000000000000000000000000000000000000"
     }
-   ]
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "67-2.4ghz-dpi-1600-to-1400.pcapng",
+   "targetAddress": 37,
+   "targetPID": "809f",
+   "targetMode": "wireless24",
+   "targetDeviceDescriptor": "1201100100000040f3049f80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 63,
+     "wire": "0602010277013f0b000d0017001f003f009f0000000000000000000000000000",
+     "checksumOK": true
+    },
+    {
+     "frame": 67,
+     "wire": "0602021288013f0b000d0017001f003f009f0000000000000000000000000000",
+     "checksumOK": true
+    },
+    {
+     "frame": 71,
+     "wire": "06060301530002420100ffff0000000000000000000000000000000000000000",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 66,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 70,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 74,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [
+    {
+     "frame": 57,
+     "data": "0401010264000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 59,
+     "data": "0401010264000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 61,
+     "data": "0401010264000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 75,
+     "data": "0401010264000200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "68-2.4ghz-polling-rate-500-to-1000.pcapng",
+   "targetAddress": 37,
+   "targetPID": "809f",
+   "targetMode": "wireless24",
+   "targetDeviceDescriptor": "1201100100000040f3049f80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 57,
+     "wire": "0604040110010000000000000000000000000000000000000000000000000000",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 62,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [
+    {
+     "frame": 55,
+     "data": "0401010264000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 59,
+     "data": "0401010164000200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng",
+   "targetAddress": 37,
+   "targetPID": "809f",
+   "targetMode": "wireless24",
+   "targetDeviceDescriptor": "1201100100000040f3049f80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 63,
+     "wire": "06060501540001420100ffff0000000000000000000000000000000000000000",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 68,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [
+    {
+     "frame": 55,
+     "data": "0401010164000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 59,
+     "data": "0401010164000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 61,
+     "data": "0401010164000200011100010000000000000000000000000000000000000000"
+    },
+    {
+     "frame": 65,
+     "data": "0401010164000100011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "otherClassVendorRequests": []
   }
  ]
 }

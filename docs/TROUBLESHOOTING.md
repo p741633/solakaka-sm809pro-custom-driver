@@ -4,8 +4,9 @@
 
 The application deliberately lists only the supported SM809 Pro identities:
 
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; only
-  wired 809e is hardware-verified).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; wired
+  809e is hardware-verified, 2.4 GHz 809f is capture-verified for DPI, polling
+  and lighting, and 809d has no capture).
 
 Check the physical IDs and hidraw nodes:
 
@@ -99,6 +100,13 @@ and status probe are the verification evidence.
 
 - The dongle and mouse are separate in the sense that the dongle must have the
   mouse paired/online. A link of 0 closes the write gate.
+- `04f3:809f` was captured in USBPcap 67–69. The receiver uses the same
+  feature-6 command/acknowledgement and input-report-4 status path as the wired
+  mouse. DPI, polling and lighting writes were observed through it.
+- Button mapping and macros, DPI colours, LOD, power/wake and sensor options
+  use the same shared encoders but have no receiver capture or receiver
+  hardware test. A successful apply result names these groups as not directly
+  verified on the connection; treat their 2.4 GHz behaviour as unverified.
 - **Read from mouse** is intentionally unavailable over the dongle. The
   reference project established that the dongle itself answers IAP `0xBF`.
 - Use the USB cable for memory reads.

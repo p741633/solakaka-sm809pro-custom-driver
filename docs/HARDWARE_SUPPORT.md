@@ -5,7 +5,7 @@
 | Connection | PID | Linux bus | Mode | Status |
 |---|---|---|---|---|
 | USB cable | `04f3:809e` | `0x0003` USB | Wired USB | Captured and hardware-verified |
-| 2.4 GHz dongle | `04f3:809f` | `0x0003` USB | 2.4 GHz Wireless | Same 809x protocol inferred; no capture/hardware test |
+| 2.4 GHz dongle | `04f3:809f` | `0x0003` USB | 2.4 GHz Wireless | Captured in 67–69 (DPI, polling, lighting, status); same 809x layout; no hardware test |
 | Bluetooth | `04f3:809d` | `0x0005` Bluetooth | Bluetooth | Same 809x protocol inferred; no capture/hardware test |
 
 All HID interfaces of one USB or Bluetooth device are grouped into one UI
@@ -18,6 +18,7 @@ entry by the hidden HID grouping logic.
 | **Verified on hardware** | Exercised on the physical wired `04f3:809e` in this environment and read back. |
 | **Stored, effect not observed** | The firmware stored the value and the flash read-back matched; the physical effect (for example the visible LED colour) was not observed by software. |
 | **Windows capture** | The exact packet and sequence appear in the supplied USBPcap files. |
+| **Windows capture (receiver)** | The exact packet appears in captures 67–69 through the 04f3:809f receiver. |
 | **Reference only** | Documented by the SM809-Control/web-driver reference, not present in the supplied Windows captures. |
 | **Unsupported / not exposed** | No UI or API path exists, or the operation is intentionally absent. |
 
@@ -28,8 +29,8 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 
 | Feature | Wired USB | 2.4 GHz Wireless | Bluetooth |
 |---|---|---|---|
-| Buttons, DPI, polling, lighting, power | Yes (after live gate) | Same code path; not captured/tested | Same code path; not captured/tested |
-| Battery / link status | Yes, input report 4 | Same path; assumed | Same path; feature 5 only as validated fallback |
+| Buttons, DPI, polling, lighting, power | Yes (after live gate) | DPI, polling and lighting captured; keys, DPI colours, power and sensor share the path but have no receiver capture or hardware test | Same code path; not captured/tested |
+| Battery / link status | Yes, input report 4 | Yes, same input report 4 layout captured in 67–69 (battery 100%, charge 0 on USB power) | Same path; feature 5 only as validated fallback |
 | Settings-memory read | Yes, read-only IAP, 0x87 config | No — the dongle would answer `0xBF` itself | No — IAP is wired-only |
 | Firmware flashing | Never | Never | Never |
 | Lighting zones | Not exposed | Not exposed | Not exposed |
@@ -39,7 +40,7 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 
 | Feature | Implementation | Status |
 |---|---|---|
-| Detection of the 809x identities | Grouped hidraw enumeration by USB device/Bluetooth identity | Wired 809e verified; 809f/809d not tested |
+| Detection of the 809x identities | Grouped hidraw enumeration by USB device/Bluetooth identity | Wired 809e verified; 809f detected as `2.4 GHz Wireless` from the captures; 809d not tested |
 | Compatibility gate | Vendor page, input 4, feature 6, live descriptor, live input-report-4 status | Verified on the wired mouse |
 | Buttons (18) | Two 9-action packets, captured order and defaults | Byte-exact against all 17 captures; button-1 hardware round-trip passed |
 | Keyboard, media and mouse actions | Reference action catalog | Implemented; physical output of individual actions not tested |
@@ -51,7 +52,7 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 | Polling rate | Captured codes and max-rate policy | Hardware round-trip passed |
 | Lift-off distance, power, sensor options | Commands 5, 7, 8 | Hardware round-trips passed; LOD is reference-only |
 | Lighting | Modes 0–7 and 15, RGB, opaque brightness/speed/direction | Mode/colour storage verified; visible effect not observed |
-| Battery / charging / link | Input report 4, settle and smoothing | Verified; feature report 5 is not status on this firmware |
+| Battery / charging / link | Input report 4, settle and smoothing | Verified; feature report 5 is not status on this firmware. Receiver captures use the same status layout |
 | Multiple-device handling | No automatic selection | Unit tested |
 | Settings memory read | Read-only wired IAP, double-read comparison, 0x87 config | Verified on hardware |
 | Debounce command 9, zones command 10 | Reference only | Not exposed |
@@ -117,8 +118,11 @@ refuses to run as root. To verify permissions directly, see
 See [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).
 The main open questions are:
 
-- Does the 809f dongle or 809d Bluetooth firmware use the same report sizes,
-  status source, acknowledgement and packet layout?
+- Do keys, macros, DPI colours, LOD, power and sensor commands work through the
+  809f receiver? The envelope and package layout match, but no receiver capture
+  or receiver hardware test covers them.
+- Does the 809d Bluetooth firmware use the same report sizes, status source,
+  acknowledgement and packet layout?
 - Does the Windows application change lighting brightness/speed or direction
   for any control not exercised in the supplied captures?
 - How are macros assigned to buttons 17 and 18, if at all?

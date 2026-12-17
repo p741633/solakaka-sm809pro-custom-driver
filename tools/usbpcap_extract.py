@@ -5,10 +5,19 @@ The captures were taken on a Windows host with USBPcap/Wireshark 5.0.0 and
 contain bus traffic from several unrelated devices. This script:
 
 * parses pcapng Enhanced Packet Blocks and the USBPcap pseudo-header,
-* finds the 04f3:809e device descriptor in each capture,
+* finds the wired 04f3:809e or 2.4 GHz 04f3:809f device descriptor in each
+  capture (both use USB HID),
 * keeps only control SET_REPORT/GET_REPORT traffic for feature report 6 on
   that device, and the pushed input report 4 status records,
+* records any other HID class/vendor control request on the target so the
+  tests can prove the receiver has no separate initialization or handshake,
 * verifies the report-6 checksum and writes a reproducible JSON fixture.
+
+Captures 00-66 contain the wired mouse. Captures 67-69 contain the 2.4 GHz
+receiver, whose descriptor is 04f3:809f but whose vendor interface uses the
+same feature-report-6 envelope and input-report-4 status as the wired mouse.
+The extractor records the identity and the captured USB descriptors so the
+tests can check that the wireless target really is the 809f receiver.
 
 Usage:
     python3 tools/usbpcap_extract.py
@@ -25,7 +34,11 @@ import struct
 import sys
 
 TARGET_VID = 0x04F3
-TARGET_PID = 0x809E
+# PIDs observed in the supplied USB captures and their connection modes.
+TARGETS = {
+    0x809E: "wired",
+    0x809F: "wireless24",
+}
 REPORT6 = 0x06
 STATUS_REPORT = 0x04
 
@@ -70,16 +83,32 @@ def parse_urb(pkt):
 
 
 def find_target(frames):
-    """Return (device_address, pid) for the 04f3 SM809 descriptor in a capture."""
+    """Return (dev, pid, device_descriptor) for a supported SM809 in a capture."""
     for _idx, _ts, pkt in frames:
         u = parse_urb(pkt)
         p = u["payload"]
-        for i in range(max(0, len(p) - 17)):
-            if p[i] == 0x12 and p[i + 1] == 0x01:
-                vid, pid = struct.unpack_from("<HH", p, i + 8)
-                if vid == TARGET_VID and pid == TARGET_PID:
-                    return u["dev"], pid
-    return None, None
+        if u["xfer"] != 2 or u["func"] != 0x08 or not (u["info"] & 1):
+            continue
+        if len(p) != 18 or p[0] != 0x12 or p[1] != 0x01:
+            continue
+        vid, pid = struct.unpack_from("<HH", p, 8)
+        if vid == TARGET_VID and pid in TARGETS:
+            return u["dev"], pid, p
+    return None, None, None
+
+
+def find_configuration(frames, dev):
+    """Return the first configuration descriptor read from the target device."""
+    for _idx, _ts, pkt in frames:
+        u = parse_urb(pkt)
+        p = u["payload"]
+        if u["dev"] != dev:
+            continue
+        if u["xfer"] != 2 or u["func"] != 0x08 or not (u["info"] & 1):
+            continue
+        if len(p) >= 9 and p[0] == 0x09 and p[1] == 0x02:
+            return p
+    return b""
 
 
 def wire_checksum_ok(wire):
@@ -91,14 +120,19 @@ def wire_checksum_ok(wire):
 
 def extract(path):
     frames = list(parse_pcapng(path))
-    dev, pid = find_target(frames)
+    dev, pid, device_desc = find_target(frames)
+    config_desc = find_configuration(frames, dev) if dev is not None else b""
     out = {
         "file": os.path.basename(path),
         "targetAddress": dev,
         "targetPID": f"{pid:04x}" if pid is not None else None,
+        "targetMode": TARGETS.get(pid) if pid is not None else None,
+        "targetDeviceDescriptor": device_desc.hex() if device_desc else "",
+        "targetConfigurationDescriptor": config_desc.hex() if config_desc else "",
         "sets": [],
         "feature6Reads": [],
         "statusReports": [],
+        "otherClassVendorRequests": [],
     }
     if dev is None:
         return out
@@ -107,12 +141,31 @@ def extract(path):
         if u["dev"] != dev:
             continue
         p = u["payload"]
-        if u["xfer"] == 2 and u["func"] == 0x1B and u["dlen"] >= 8:
+        if u["xfer"] == 2 and u["func"] == 0x1B and (u["info"] & 1) == 0 and u["dlen"] >= 8:
             bm, req, wv, wi, wl = struct.unpack("<BBHHH", p[:8])
             if bm == 0x21 and req == 0x09 and wv == 0x0306 and wi == 1:
                 data = p[8 : 8 + wl]
                 out["sets"].append(
                     {"frame": idx, "wire": data.hex(), "checksumOK": wire_checksum_ok(data)}
+                )
+                continue
+            if bm == 0xA1 and req == 0x01 and wv == 0x0306 and wi == 1:
+                # The companion GET_REPORT(6) request; its completion is
+                # recorded below as the firmware acknowledgement.
+                continue
+            # Any other HID class or vendor request on the target would be
+            # receiver initialization, a handshake, or an unknown command
+            # channel. The supplied captures must contain none.
+            if (bm >> 5) in (1, 2):
+                out["otherClassVendorRequests"].append(
+                    {
+                        "frame": idx,
+                        "bmRequestType": f"{bm:02x}",
+                        "bRequest": f"{req:02x}",
+                        "wValue": f"{wv:04x}",
+                        "wIndex": f"{wi:04x}",
+                        "wLength": wl,
+                    }
                 )
         elif u["xfer"] == 2 and u["func"] == 0x08 and (u["info"] & 1) and p:
             # Control-IN completion. Report 6 reads are the firmware ACKs.
@@ -143,7 +196,10 @@ def main():
         captures.append(extract(path))
     doc = {
         "source": "Windows USBPcap captures supplied with the project",
-        "target": {"vid": f"{TARGET_VID:04x}", "pid": f"{TARGET_PID:04x}"},
+        "target": {
+            "vid": f"{TARGET_VID:04x}",
+            "pids": {f"{pid:04x}": mode for pid, mode in TARGETS.items()},
+        },
         "captureCount": len(captures),
         "captures": captures,
     }
@@ -152,9 +208,12 @@ def main():
         f.write("\n")
     sets = sum(len(c["sets"]) for c in captures)
     bad = sum(1 for c in captures for s in c["sets"] if not s["checksumOK"])
+    missing = sum(1 for c in captures if c["targetPID"] is None)
     print(f"captures: {len(captures)}  report-6 sets: {sets}  bad checksums: {bad}")
+    if missing:
+        print(f"captures without a supported target: {missing}")
     print(f"wrote {args.out}")
-    if bad:
+    if bad or missing:
         return 1
     return 0
 

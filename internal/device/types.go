@@ -149,6 +149,12 @@ type ModeCapability struct {
 	Battery       bool   `json:"battery"`
 	MemoryRead    bool   `json:"memoryRead"`
 	MemoryReadWhy string `json:"memoryReadWhy,omitempty"`
+	// VerifiedGroups lists command groups with direct capture or hardware
+	// evidence on this mode. The booleans above report the shared code path;
+	// these lists are the confidence boundary. In particular the 2.4 GHz
+	// receiver has USBPcap evidence for DPI, polling and lighting only.
+	VerifiedGroups   []string `json:"verifiedGroups"`
+	UnverifiedGroups []string `json:"unverifiedGroups"`
 }
 
 // ModeCapabilities returns the connection-mode matrix. Configuration writes
@@ -156,9 +162,12 @@ type ModeCapability struct {
 // device; memory read is wired-only.
 func ModeCapabilities() []ModeCapability {
 	return []ModeCapability{
-		{Mode: string(sm809pro.ModeWired), Label: sm809pro.ModeWired.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: true},
-		{Mode: string(sm809pro.ModeWireless), Label: sm809pro.ModeWireless.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "Reading the mouse's settings flash uses the IAP report 0xBF. Through the 2.4 GHz dongle the dongle itself would answer, so the app refuses this operation and asks for the wired cable."},
-		{Mode: string(sm809pro.ModeBluetooth), Label: sm809pro.ModeBluetooth.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "The 0xBF IAP channel is available on the wired configuration interface only; Bluetooth uses the status input report and command feature report 6."},
+		{Mode: string(sm809pro.ModeWired), Label: sm809pro.ModeWired.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: true,
+			VerifiedGroups: sm809pro.VerifiedGroupsForMode(sm809pro.ModeWired), UnverifiedGroups: sm809pro.UnverifiedGroupsForMode(sm809pro.ModeWired)},
+		{Mode: string(sm809pro.ModeWireless), Label: sm809pro.ModeWireless.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "Reading the mouse's settings flash uses the IAP report 0xBF. Through the 2.4 GHz dongle the dongle itself would answer, so the app refuses this operation and asks for the wired cable.",
+			VerifiedGroups: sm809pro.VerifiedGroupsForMode(sm809pro.ModeWireless), UnverifiedGroups: sm809pro.UnverifiedGroupsForMode(sm809pro.ModeWireless)},
+		{Mode: string(sm809pro.ModeBluetooth), Label: sm809pro.ModeBluetooth.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "The 0xBF IAP channel is available on the wired configuration interface only; Bluetooth uses the status input report and command feature report 6.",
+			VerifiedGroups: sm809pro.VerifiedGroupsForMode(sm809pro.ModeBluetooth), UnverifiedGroups: sm809pro.UnverifiedGroupsForMode(sm809pro.ModeBluetooth)},
 	}
 }
 

@@ -344,3 +344,39 @@ func TestProtocolVariantGateKeepsUnimplementedLayoutsReadOnly(t *testing.T) {
 		t.Fatalf("supported gate = %q", gate)
 	}
 }
+
+func TestModeCapabilitiesExposeTheWirelessEvidenceBoundary(t *testing.T) {
+	byMode := map[string]ModeCapability{}
+	for _, mc := range ModeCapabilities() {
+		byMode[mc.Mode] = mc
+	}
+	wireless, ok := byMode[string(sm809pro.ModeWireless)]
+	if !ok {
+		t.Fatal("mode capability matrix has no wireless entry")
+	}
+	if len(wireless.VerifiedGroups) != 3 ||
+		wireless.VerifiedGroups[0] != sm809pro.GroupDPI ||
+		wireless.VerifiedGroups[1] != sm809pro.GroupPoll ||
+		wireless.VerifiedGroups[2] != sm809pro.GroupLight {
+		t.Fatalf("wireless verified groups = %v", wireless.VerifiedGroups)
+	}
+	for _, unverified := range wireless.UnverifiedGroups {
+		if unverified == sm809pro.GroupDPI || unverified == sm809pro.GroupPoll || unverified == sm809pro.GroupLight {
+			t.Fatalf("captured wireless group %s listed as unverified", unverified)
+		}
+	}
+	if len(wireless.UnverifiedGroups)+len(wireless.VerifiedGroups) != len(sm809pro.AllGroups) {
+		t.Fatalf("wireless evidence lists do not cover all groups: %v / %v", wireless.VerifiedGroups, wireless.UnverifiedGroups)
+	}
+	wired := byMode[string(sm809pro.ModeWired)]
+	if len(wired.VerifiedGroups) != len(sm809pro.AllGroups) || len(wired.UnverifiedGroups) != 0 {
+		t.Fatalf("wired evidence lists = %v / %v", wired.VerifiedGroups, wired.UnverifiedGroups)
+	}
+	bluetooth := byMode[string(sm809pro.ModeBluetooth)]
+	if len(bluetooth.VerifiedGroups) != 0 {
+		t.Fatalf("Bluetooth claims verified groups: %v", bluetooth.VerifiedGroups)
+	}
+	if wireless.MemoryRead {
+		t.Fatal("wireless mode claims the wired memory-read channel")
+	}
+}

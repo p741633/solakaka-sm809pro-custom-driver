@@ -131,8 +131,9 @@ triggers hidraw/04f3 USB devices. Explicit USB and HIDRAW rules set
 `MODE="0666"` for the matching nodes. The rule covers the three target
 identities:
 
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (only wired 809e has been
-  hardware-tested).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (wired 809e has been hardware-tested;
+  2.4 GHz 809f is covered by USBPcap 67–69 but not hardware-tested; Bluetooth
+  809d has no capture or hardware test).
 
 See [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the
 permission verification commands.

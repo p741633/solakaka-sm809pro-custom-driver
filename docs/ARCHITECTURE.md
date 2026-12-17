@@ -159,15 +159,27 @@ transport is used; the old application's USBFS helper was removed.
   decoder;
 - `iap.go` — read-only IAP request/response handling;
 - `sender.go` — the feature-report-6 send/acknowledge/retry loop;
+- `evidence.go` — per-mode evidence boundary: wired groups are hardware
+  verified, the 2.4 GHz receiver has USBPcap evidence for DPI, polling and
+  lighting, and the remaining shared groups are reported as unverified;
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
 
 The capture regression tests use
-`internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file)
-and compare the production encoders byte for byte, including the 32-byte macro
-encoder buffers that the transport truncates to 31 payload bytes. The old
-`testdata/ref.json` reference fixtures are retained only for the macro and
-LOD encoders that the Windows captures do not exercise.
+`internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file,
+now 67 wired and 3 receiver captures) and compare the production encoders byte
+for byte, including the 32-byte macro encoder buffers that the transport
+truncates to 31 payload bytes. The receiver captures also confirm the target
+identity, the two-interface configuration descriptor, the feature-6
+acknowledgement and the input-report-4 status changes. The old
+`testdata/ref.json` reference fixtures are retained only for the macro and LOD
+encoders that the Windows captures do not exercise.
+
+The 2.4 GHz receiver (04f3:809f) uses the same wire format and therefore the
+same transport, encoder and sender path. It has no separate initialization
+packet in the captures. The differences are capability-level: the IAP read
+channel is wired-only, and command groups without receiver captures are marked
+unverified in the capability matrix and in the apply result.
 
 ## Device manager
 

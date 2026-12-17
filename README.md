@@ -8,8 +8,9 @@ as `solakaka-sm809pro` and uses:
 - embedded HTML/CSS/JavaScript assets served by a token-protected loopback
   HTTP API;
 - a **Go** backend that talks to the mouse through Linux **hidraw**;
-- a protocol reverse-engineered from 67 Windows **USBPcap** captures of the
-  vendor Windows application and verified on the physical wired mouse;
+- a protocol reverse-engineered from 70 Windows **USBPcap** captures of the
+  vendor Windows application (67 wired, 3 over the 2.4 GHz receiver) and
+  verified on the physical wired mouse;
 - local profiles, firmware macros, safety backups and an app-side write record;
 - KDE/KWin pointer-setting integration, desktop notifications, KDE file
   dialogs, dark/light themes and an explicit `--mock` mode.
@@ -51,15 +52,26 @@ its original configuration. See
 [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) and
 [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
-**Not hardware-tested in this environment:** the 2.4 GHz dongle (`04f3:809f`),
-Bluetooth (`04f3:809d`), the visible LED effect, physical key/media output,
-complex macro events and wireless persistence. The 809f/809d paths use the same
-code and report layout as 809e but have no capture or hardware evidence.
+**Captured through the 2.4 GHz receiver, but not hardware-tested in this
+environment:** `04f3:809f`. Captures 67–69 show the receiver using the same
+32-byte feature-report-6 command envelope, checksum, sequence and
+`GET_REPORT(6)` acknowledgement as the wired mouse, plus input-report-4 status.
+The receiver was captured applying DPI (command 2, X and Y), polling (command
+4) and lighting (command 6), and its status changed after the writes. Those
+three groups have direct 2.4 GHz capture evidence. Button mapping and macros,
+DPI colours, LOD, power/wake and sensor options use the same shared encoders
+but have no receiver capture or receiver hardware test, so their 2.4 GHz
+behaviour remains **unverified**.
+
+**Not hardware-tested or captured:** Bluetooth (`04f3:809d`), the visible LED
+effect, physical key/media output, complex macro events and wireless
+persistence.
 
 Packet encoders are compared byte-for-byte with the Windows captures
 (`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
-`usbpcap/`). The captures contain 92 report-6 writes with valid checksums and
-92 successful acknowledgements. The protocol is documented in
+`usbpcap/`). The 70 captures contain 97 report-6 writes with valid checksums and
+97 successful acknowledgements: 92 on the wired mouse and 5 on the 2.4 GHz
+receiver. The protocol is documented in
 [docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md) and
 [docs/USBPCAP_ANALYSIS.md](docs/USBPCAP_ANALYSIS.md).
 
@@ -68,7 +80,7 @@ Packet encoders are compared byte-for-byte with the Windows captures
 | Connection mode | PID | HID transport | Status |
 |---|---|---|---|
 | Wired USB | `04f3:809e` | USB HID raw | Captured and hardware-verified |
-| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | Same 809x protocol inferred; not tested |
+| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling, lighting and status captured in 67–69; not hardware-tested |
 | Bluetooth | `04f3:809d` | Bluetooth HID raw | Same 809x protocol inferred; not tested |
 
 The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. All

@@ -55,7 +55,7 @@ Usage:
 
 Targets:
   wired USB       04f3:809e (captured and hardware-verified)
-  2.4 GHz dongle  04f3:809f (same 809x protocol inferred; not hardware-tested)
+  2.4 GHz dongle  04f3:809f (captured in USBPcap 67-69 for DPI/polling/lighting; not hardware-tested)
   Bluetooth       04f3:809d (same 809x protocol inferred; not hardware-tested)
 
 The application runs as a normal desktop user. Install the bundled udev rule

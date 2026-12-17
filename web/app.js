@@ -483,6 +483,10 @@ async function applyProfileGroups(groups, opts = {}) {
     else {
       let msg = 'The mouse confirmed the settings.';
       if (res.skippedGroups && res.skippedGroups.length) msg += ' Settings already up to date were skipped.';
+      if (res.unverifiedGroups && res.unverifiedGroups.length) {
+        const labels = res.unverifiedGroups.map(k => (S.groupLabels && S.groupLabels[k]) || k).join(', ');
+        msg += ' Not yet verified on this connection: ' + labels + '.';
+      }
       if (res.recordSaved === false) msg += ' The app could not save its own record of the change.';
       toast(msg);
     }

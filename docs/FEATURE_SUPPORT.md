@@ -21,7 +21,7 @@ LED colour) was not observed by software.
 
 | Feature | Evidence | HW verified | Notes |
 |---|---|---|---|
-| Device detection and USB descriptors | Windows capture | Yes | 04f3:809e, two HID interfaces, vendor report layout |
+| Device detection and USB descriptors | Windows capture | Yes | 04f3:809e and 04f3:809f, two HID interfaces, same vendor report layout |
 | Live compatibility gate | Capture + hardware | Yes | Live descriptor and input-report-4 status; feature 5 is not status |
 | 18 button assignments | Windows capture | Yes (button 1 round-trip, all 17 captions byte-exact) | Left and right clicks locked by this app |
 | Media, browser, key and modifier actions | Windows capture / reference | No physical output test | Action codes from the reference and captured button table |
@@ -168,9 +168,32 @@ LED colour) was not observed by software.
 - The 15-second link settle and battery smoothing from the reference are
   retained. Missing or transient readings are shown as an unavailable value,
   not as a real percentage.
-- **Connection modes:** wired 809e is verified. The 2.4 GHz 809f and Bluetooth
-  809d paths use the same code and report layout but were not captured or
-  hardware-tested. Memory read is wired-only.
+- **Connection modes:** wired 809e is hardware-verified. The 2.4 GHz 809f
+  receiver is captured in USBPcap 67–69: it uses the same feature-report-6
+  command/acknowledgement and input-report-4 status layout, and DPI, polling
+  and lighting writes were observed through it. Other shared groups have no
+  receiver capture or hardware test. Bluetooth 809d has no capture or hardware
+  evidence. Memory read is wired-only.
+
+## 2.4 GHz receiver
+
+- **Identity and layout:** `04f3:809f`, USB, `bcdDevice` `0x0109`. The captured
+  device and configuration descriptors match the wired mouse: two HID
+  interfaces, interface 1 vendor reports, endpoints `0x81`/`0x82`, report
+  descriptor lengths 73/189.
+- **Transport:** control `SET_REPORT` to feature report 6 (`wIndex=1`, 32
+  bytes), `GET_REPORT(6)` acknowledgement `06 01 ...`, and input report 4 from
+  endpoint `0x82`. No receiver-specific initialization, handshake or commit
+  command appears in the captures.
+- **Captured writes:** DPI command 2 X and Y (capture 67), polling command 4
+  (capture 68), and lighting command 6 twice (captures 67 and 69). The status
+  record reflects the new polling code and lighting mode.
+- **Shared but unverified on the receiver:** button mapping and macros, DPI
+  colours, LOD, power/wake and sensor options use the same verified encoders
+  and command envelope. The application reports these as lacking direct
+  receiver evidence in the apply result.
+- **Not available:** the wired IAP settings read (`0xBF`) remains refused.
+  No receiver hardware test has been performed.
 
 ## Read-only settings memory
 
@@ -194,8 +217,10 @@ LED colour) was not observed by software.
 
 ## Remaining verification and captures
 
-- 2.4 GHz dongle and Bluetooth: status source, report sizes, link behaviour,
-  acknowledgement, and whether the IAP channel appears.
+- 2.4 GHz receiver: keys, macros, DPI colours, LOD, power and sensor writes,
+  hardware link behaviour, and whether the IAP channel appears.
+- Bluetooth: status source, report sizes, link behaviour, acknowledgement, and
+  whether the IAP channel appears.
 - Visual LED effect for each lighting mode and colour.
 - Physical output of reassigned keys/media actions and a button-17/18 action.
 - Complex macro events, repeat modes, a delay event and the button-16 slot.

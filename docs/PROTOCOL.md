@@ -1,10 +1,13 @@
 # SM809 Pro HID protocol
 
-The protocol implemented for the physical SM809 Pro (`04f3:809e`) is
-documented in [USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the
-67 Windows USBPcap files in `usbpcap/`, the live report descriptors and
-hardware read-back. Packet offsets, checksums, commands, the status report and
-the 18-button flash layout are all there.
+The protocol implemented for the physical SM809 Pro (`04f3:809e` wired and
+`04f3:809f` over the 2.4 GHz receiver) is documented in
+[USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the 70 Windows
+USBPcap files in `usbpcap/` (67 wired, 3 receiver), the live report
+descriptors and hardware read-back. Packet offsets, checksums, commands, the
+status report and the 18-button flash layout are all there. The receiver uses
+the same captured report-6 and input-report-4 layout; its capture evidence
+covers DPI, polling and lighting.
 
 This file is kept as the entry point for the older reference notes that the
 Windows captures do not cover. It no longer describes the production packet
@@ -79,8 +82,10 @@ macro slot and erased on the physical mouse. See
 
 ## Verification status
 
-The wired 04f3:809e protocol is verified against all 67 captures
+The wired 04f3:809e protocol is verified against the 67 wired captures
 (byte-for-byte encoder comparisons, checksum and acknowledgement checks) and
 against the physical mouse with seven opt-in hardware round-trip tests. The
-remaining hardware questions are in
+04f3:809f receiver is verified against its three captures for the shared
+feature-6 envelope, acknowledgement, status and the DPI/polling/lighting
+writes; it has not been hardware-tested. The remaining hardware questions are in
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

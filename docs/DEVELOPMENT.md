@@ -66,6 +66,13 @@ HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
 web-driver reference and are retained only for macro/LOD commands that the
 Windows captures do not contain.
 
+The 2.4 GHz receiver (`04f3:809f`) shares the feature-report-6 command and
+input-report-4 status layout. Captures 67–69 are part of the same fixture and
+are identified by their `targetPID`/`targetMode` fields. When a connection
+mode gains or loses direct evidence, update `internal/sm809pro/evidence.go`;
+the mode capability matrix and the apply warning use that evidence boundary
+instead of assuming every shared group has been verified on every transport.
+
 - The Linux transport lives in `internal/hidraw`; do not put feature-report
   bytes in the manager or UI.
 - A new command must be added to a command group, validated, and included in

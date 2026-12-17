@@ -350,6 +350,72 @@ func TestPartialGroupFailureRecordsOnlyCompletedGroups(t *testing.T) {
 	}
 }
 
+func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
+	stub := &stubBackend{state: "verified", status: validStatus(true), pid: 0x809F}
+	env := newAppEnv(t, stub)
+	env.stub = stub
+	id := activeID(env)
+
+	// Lighting is one of the groups captured on the 04f3:809f receiver.
+	rec := env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"light"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless lighting apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("captured wireless lighting group reported unverified: %v", got)
+	}
+
+	// Button mapping is implemented through the shared encoder but has no
+	// receiver capture. The acknowledgement must carry that narrower claim.
+	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wireless keys apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	res := decode[ApplyResult](t, rec)
+	if len(res.UnverifiedGroups) != 1 || res.UnverifiedGroups[0] != sm809pro.GroupKeys {
+		t.Fatalf("wireless keys unverified groups = %v", res.UnverifiedGroups)
+	}
+	if !strings.Contains(res.Message, "shared 809x path") {
+		t.Fatalf("wireless apply message does not narrow the claim: %q", res.Message)
+	}
+	if stub.applyCalls != 2 {
+		t.Fatalf("wireless backend apply calls = %d, want 2", stub.applyCalls)
+	}
+
+	// The wired identity has direct hardware evidence for the same group.
+	wired := newStubEnv(t)
+	rec = wired.post("profile/apply", map[string]any{"id": activeID(wired), "acknowledge": true, "groups": []string{"keys"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wired keys apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
+		t.Fatalf("wired keys reported unverified: %v", got)
+	}
+}
+
+func TestCapabilitiesSeparateWirelessCaptureFromHardwareVerification(t *testing.T) {
+	find := func(feature string) Capability {
+		t.Helper()
+		for _, cap := range Capabilities() {
+			if cap.Feature == feature {
+				return cap
+			}
+		}
+		t.Fatalf("capability %q is missing", feature)
+		return Capability{}
+	}
+	receiver := find("2.4 GHz 04f3:809f")
+	if !receiver.ProtocolIdentified || !receiver.Implemented || receiver.HardwareVerified ||
+		receiver.Status != CapCapturedWireless {
+		t.Fatalf("receiver capability = %+v", receiver)
+	}
+	shared := find("2.4 GHz shared groups without receiver capture")
+	if shared.ProtocolIdentified || !shared.Implemented || shared.HardwareVerified ||
+		shared.Status != CapUnverifiedPath {
+		t.Fatalf("shared-group capability = %+v", shared)
+	}
+}
+
 func validStatus(link bool) sm809pro.Status {
 	return sm809pro.Status{
 		Valid: true, ReportID: 5, Link: link,
@@ -367,6 +433,7 @@ type stubBackend struct {
 	mu          sync.Mutex
 	state       string
 	status      sm809pro.Status
+	pid         uint16
 	applyResult device.ApplyResult
 	applyCalls  int
 }
@@ -374,9 +441,13 @@ type stubBackend struct {
 func (s *stubBackend) IsMock() bool { return false }
 
 func (s *stubBackend) Scan() ([]device.RawDevice, error) {
+	pid := s.pid
+	if pid == 0 {
+		pid = 0x809E
+	}
 	return []device.RawDevice{{HID: hidraw.Device{
 		ID: "stub-0", Fingerprint: "stub-0", Bus: hidraw.BusUSB,
-		VID: sm809pro.VendorID, PID: 0x809E, Product: "SM809Pro (stub)",
+		VID: sm809pro.VendorID, PID: pid, Product: "SM809Pro (stub)",
 		Manufacturer: "Elan Microelectronics Corp.",
 	}}}, nil
 }

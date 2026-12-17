@@ -14,6 +14,7 @@ type Capability struct {
 
 const (
 	CapVerifiedWired     = "Verified on the physical wired SM809 Pro (04f3:809e)"
+	CapCapturedWireless  = "Verified from USBPcap 67-69 on the 04f3:809f receiver; not hardware-tested"
 	CapVerifiedStored    = "Verified on hardware: state stored and read back; physical effect not observed"
 	CapPartiallyVerified = "Partially verified on the physical wired SM809 Pro"
 	CapUnverifiedPath    = "No capture or hardware test for this connection path"
@@ -32,13 +33,19 @@ func Capabilities() []Capability {
 			Feature: "Wired 04f3:809e protocol (Windows-application captures)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedWired,
-			Note:   "67 USBPcap files containing 92 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
+			Note:   "67 wired USBPcap files containing 92 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
 		},
 		{
 			Feature: "2.4 GHz 04f3:809f", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
+			Status: CapCapturedWireless,
+			Note:   "USBPcap 67-69 contain the 04f3:809f receiver. They show the same 32-byte feature-report-6 SET_REPORT, the same checksum and sequence, the same GET_REPORT(6) acknowledgement and the same input-report-4 status as the wired mouse. The receiver was configured for DPI (command 2, X and Y), polling (command 4) and lighting (command 6), and its status changed after each write. No receiver capture shows keys, macros, DPI colours, LOD, power or sensor writes. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
+		},
+		{
+			Feature: "2.4 GHz shared groups without receiver capture", GUI: true,
 			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
 			Status: CapUnverifiedPath,
-			Note:   "The same 809x group and HID report layout are assumed, but no dongle capture or hardware was available. Writes still require the live input-report-4 status gate. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
+			Note:   "Button mapping and macros, DPI colours, LOD, power/wake and sensor options use the same verified 809x command envelope and production encoders, but no 04f3:809f capture was supplied for them and no receiver hardware test exists. They remain available through the shared path after the live gate; treat their 2.4 GHz behaviour as unverified.",
 		},
 		{
 			Feature: "Bluetooth 04f3:809d", GUI: true,

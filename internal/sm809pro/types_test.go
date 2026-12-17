@@ -25,3 +25,32 @@ func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 		t.Errorf("missing identities: %v", want)
 	}
 }
+
+func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
+	if got := VerifiedGroupsForMode(ModeWireless); len(got) != 3 ||
+		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLight {
+		t.Fatalf("wireless verified groups = %v", got)
+	}
+	for _, group := range []string{GroupKeys, GroupDPIColor, GroupLOD, GroupPower, GroupSensor} {
+		if GroupEvidenceForMode(ModeWireless, group) != "" {
+			t.Errorf("wireless group %s claims evidence", group)
+		}
+	}
+	if GroupEvidenceForMode(ModeWireless, GroupDPI) == "" ||
+		GroupEvidenceForMode(ModeWireless, GroupPoll) == "" ||
+		GroupEvidenceForMode(ModeWireless, GroupLight) == "" {
+		t.Error("captured wireless group lost its evidence source")
+	}
+	if got := VerifiedGroupsForMode(ModeBluetooth); len(got) != 0 {
+		t.Errorf("Bluetooth verified groups = %v, want none", got)
+	}
+	if got := UnverifiedGroupsForMode(ModeBluetooth); len(got) != len(AllGroups) {
+		t.Errorf("Bluetooth unverified groups = %v", got)
+	}
+	// The returned slices must not alias the package-level tables.
+	got := VerifiedGroupsForMode(ModeWireless)
+	got[0] = "mutated"
+	if VerifiedGroupsForMode(ModeWireless)[0] != GroupDPI {
+		t.Error("wireless verified group slice aliases package state")
+	}
+}

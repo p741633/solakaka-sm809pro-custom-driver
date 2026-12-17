@@ -12,11 +12,24 @@ go vet ./...
 ### Protocol package — `internal/sm809pro`
 
 - Capture regression tests (`usbpcap_test.go`) generated from every file in
-  `usbpcap/`: 67 captures, 92 report-6 SET requests, checksum validation,
-  acknowledgement validation and all 147 status reports.
+  `usbpcap/`: 70 captures (67 wired, 3 through the 2.4 GHz receiver), 97
+  report-6 SET requests, checksum validation, acknowledgement validation and
+  all 157 status reports. The fixture also records each captured device and
+  configuration descriptor so the tests can check that the receiver identity is
+  `04f3:809f` with the same two-interface layout, and records any other HID
+  class/vendor control request on the target. There are none in any capture,
+  which is the evidence that the receiver has no separate initialization.
 - Byte-for-byte encoder comparisons against the captures for reset, DPI X/Y
   (including the 100-DPI minimum), DPI colours, polling, lighting, power,
   sensor options and all 17 button captures (both 18-button packets).
+- Byte-for-byte comparisons with captures 67–69 for the receiver's DPI X/Y,
+  polling and lighting writes, plus its `GET_REPORT(6)` acknowledgements,
+  input-report-4 status changes, target identity and configuration descriptor.
+  The test also records that the receiver captures do not contain commands 1,
+  3, 5, 7, 8, 15, 16 or 17.
+- Evidence-boundary tests: wired groups are all verified; the receiver lists
+  exactly DPI, polling and lighting as capture-verified and keeps the other
+  shared groups unverified; Bluetooth lists no verified groups.
 - The real flash dump is decoded and checked for the 18-button layout, DPI,
   lighting, power, sensor, button and macro fields.
 - The old reference fixtures are still asserted for the macro and LOD
@@ -60,8 +73,8 @@ go vet ./...
 - `internal/app`: token auth, startup/read-only endpoints doing no writes,
   explicit acknowledgement, active-profile requirement, per-group selection,
   no-change skipping, forced writes, page aliases, invalid groups, closed write
-  gates, partial group failures, mock memory-read refusal and mock OS settings
-  refusal.
+  gates, partial group failures, mock memory-read refusal, mock OS settings
+  refusal and the per-mode apply warning for groups without receiver capture.
 
 ### Embedded UI
 

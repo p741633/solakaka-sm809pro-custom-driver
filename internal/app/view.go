@@ -81,18 +81,24 @@ type AllView struct {
 // ApplyResult explicitly separates firmware acknowledgement from flash
 // persistence and from any physical effect.
 type ApplyResult struct {
-	Feature         string    `json:"feature"`
-	Outcome         string    `json:"outcome"`
-	State           string    `json:"state"`
-	Message         string    `json:"message"`
-	ProfileID       string    `json:"profileId"`
-	ProfileName     string    `json:"profileName"`
-	DeviceID        string    `json:"deviceId"`
-	CompletedGroups []string  `json:"completedGroups,omitempty"`
-	SkippedGroups   []string  `json:"skippedGroups,omitempty"`
-	RecordSaved     bool      `json:"recordSaved"`
-	Mock            bool      `json:"mock"`
-	CompletedAt     time.Time `json:"completedAt"`
+	Feature         string   `json:"feature"`
+	Outcome         string   `json:"outcome"`
+	State           string   `json:"state"`
+	Message         string   `json:"message"`
+	ProfileID       string   `json:"profileId"`
+	ProfileName     string   `json:"profileName"`
+	DeviceID        string   `json:"deviceId"`
+	CompletedGroups []string `json:"completedGroups,omitempty"`
+	SkippedGroups   []string `json:"skippedGroups,omitempty"`
+	// UnverifiedGroups lists the groups that were written through the shared
+	// 809x command path but have no direct capture or hardware evidence on the
+	// selected connection mode. The acknowledgement is still real; the scope
+	// of the evidence is narrower. The 2.4 GHz receiver currently lists every
+	// group except DPI, polling and lighting.
+	UnverifiedGroups []string  `json:"unverifiedGroups,omitempty"`
+	RecordSaved      bool      `json:"recordSaved"`
+	Mock             bool      `json:"mock"`
+	CompletedAt      time.Time `json:"completedAt"`
 }
 
 // Diagnostics is the exportable report. It never contains the API token.

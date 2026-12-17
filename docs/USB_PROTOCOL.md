@@ -1,10 +1,11 @@
 # SOLAKAKA SM809 Pro — captured USB/HID protocol
 
 This document describes the protocol implemented by `internal/sm809pro` and
-exercised through Linux `hidraw`. It is based on the 67 Windows USBPcap files in
-`usbpcap/`, the live HID report descriptors read from the physical wired mouse,
-and reversible hardware read-back tests. It is not the same packet layout as
-the web-driver reference described in the SM809-Control project; see
+exercised through Linux `hidraw`. It is based on the 70 Windows USBPcap files
+in `usbpcap/` (67 wired, 3 through the 2.4 GHz receiver), the live HID report
+descriptors read from the physical wired mouse, and reversible hardware
+read-back tests. It is not the same packet layout as the web-driver reference
+described in the SM809-Control project; see
 [Capture versus web-driver reference](#12-capture-versus-web-driver-reference).
 
 Every claim below has one of these confidence levels:
@@ -17,8 +18,9 @@ Every claim below has one of these confidence levels:
 
 ## 1. Device and USB topology
 
-The target in every capture is `04f3:809e` (Elan Microelectronics), product
-string `SM809Pro`, `bcdDevice` `0x0109`.
+The wired target in captures `00`–`66` is `04f3:809e` (Elan Microelectronics),
+product string `SM809Pro`, `bcdDevice` `0x0109`. The 2.4 GHz receiver files
+`67`–`69` target `04f3:809f`.
 
 | Property | Value |
 |---|---|
@@ -53,6 +55,31 @@ On Linux the two HID interfaces appear as two hidraw nodes. The application
 uses the interface-1 node (for example `/dev/hidraw3`) for feature reports and
 for reading the input-report stream. The node is found by parsing each node's
 report descriptor, not by assuming a node number.
+
+### 2.4 GHz receiver (`04f3:809f`)
+
+The receiver has the same 59-byte configuration descriptor as the wired mouse:
+two HID interfaces with the same classes, endpoints, endpoint sizes and
+73/189-byte report-descriptor lengths. Interface 1 again carries feature
+report 6 and input report 4. The receiver captures contain no vendor request
+before the first `SET_REPORT(6)`; enumeration is ordinary USB HID and there is
+no separate handshake, authentication, mode switch or commit command.
+
+The command bytes, checksum, sequence, acknowledgement and status are the same
+as on the wired mouse. The differences are in evidence and capability, not the
+captured packet format:
+
+| Aspect | Wired `04f3:809e` | Receiver `04f3:809f` |
+|---|---|---|
+| Feature report 6 / input report 4 | Captured and hardware-verified | Captured in 67–69 |
+| DPI (command 2), polling (4), lighting (6) | Captured and hardware-verified | Captured through the receiver |
+| Keys (1), DPI colours (3), LOD (5), power (7), sensor (8), macros (16/17) | Captured/hardware-verified | Shared encoder; no receiver capture or receiver hardware test |
+| IAP memory read (`0xBF`) | Wired only | Refused by the application; the dongle would answer the channel itself |
+
+The three receiver writes were DPI X/Y at 1400 DPI in stage 2 and a lighting
+refresh (capture 67), polling 500 → 1000 Hz (capture 68), and lighting mode 1
+with the stored aqua colour (capture 69). The receiver's status changed after
+the polling and lighting writes.
 
 ## 2. HID report descriptors (interface 1)
 
@@ -126,8 +153,11 @@ is not.
 The sequence counter rolls over 1..255 and never uses zero. It advances once
 per packet. The firmware ignores a command whose sequence equals the
 immediately previous command; the Windows application uses that to make an
-identical retry safe. Captured sequence numbers run continuously from 1 to 117
-across the session; the two packets of a group use consecutive numbers.
+identical retry safe. The wired captures run continuously from 1 to 117 across
+one session; the two packets of a group use consecutive numbers. The receiver
+captures are separate sessions starting at 1 (capture 69 uses 5), so the value
+is a per-session rolling counter, not a permanent identifier. The application
+persists its own high-water mark.
 
 ### Acknowledgement
 
@@ -138,11 +168,12 @@ expects a 32-byte response with report ID 6 and byte 1 equal to 1:
 06 01 00 00 00 ... 00
 ```
 
-Captured SET→GET timing is 60–75 ms. The next command in the group is sent
-about 0–1 ms after the acknowledgement. The acknowledgement is a firmware
-response, not merely a successful USB write. It confirms that the command was
-accepted; it does not itself prove that the flash sector was rewritten. The
-application reports exactly this distinction.
+Captured SET→GET timing is 60–75 ms on the wire and 63–66 ms through the
+receiver. The next command in the group is sent about 0–1 ms after the
+acknowledgement. The acknowledgement is a firmware response, not merely a
+successful USB write. It confirms that the command was accepted; it does not
+itself prove that the flash sector was rewritten. The application reports
+exactly this distinction.
 
 The production sender waits 60 ms before reading the acknowledgement and
 retries up to three times with the identical packet and sequence. The
@@ -151,9 +182,10 @@ persistence needs to be proven.
 
 ## 5. Commands present in the Windows captures
 
-The captures contain 92 report-6 writes: command 1 (34 packets), 2 (18), 3 (4),
-4 (4), 6 (12), 7 (11), 8 (7) and 15 (2). Commands 5, 9, 10, 16 and 17 do not
-appear.
+The captures contain 97 report-6 writes: command 1 (34 packets), 2 (20), 3 (4),
+4 (5), 6 (14), 7 (11), 8 (7) and 15 (2). The receiver contributes commands 2
+(2 packets), 4 (1) and 6 (2); commands 1, 3, 7, 8 and 15 appear only on the
+wired mouse. Commands 5, 9, 10, 16 and 17 do not appear.
 
 | Cmd | Name | `sub` | Body (after byte 4) | Padding | Captured |
 |---|---|---|---|---|---|
@@ -470,6 +502,13 @@ The report arrives about every five seconds and on change. A measurement on
 the physical mouse after opening the input node showed reports at about 0.95 s,
 5.94 s, 10.94 s and 15.94 s. A status read therefore waits up to seven seconds.
 
+The ten receiver status records in captures 67–69 use the same layout. On USB
+power they report link 1, battery 100%, charge 0, sensor `0x11`, maximum
+polling code 1, and the same DPI-level and lighting fields. Capture 68 changes
+the polling field from code 2 (500 Hz) to code 1 (1000 Hz) after command 4;
+capture 69 changes the lighting field to mode 1 after command 6. This is the
+same input-report-4 record the compatibility gate validates.
+
 The battery value is smoothed exactly as in the reference: the first 15
 seconds after a link comes up are suppressed, a drop of a step is held for
 three minutes, a rise against the expected direction for 30 minutes, and a
@@ -569,6 +608,9 @@ is a macro. The rest of the macro region is not interpreted.
 
 - There is **no separate commit command** and no read-modify-write of the whole
   configuration. Each command is self-contained and acknowledged.
+- The 2.4 GHz receiver has **no separate initialization, handshake or vendor
+  request** in the supplied captures. Its interface 1 command channel is used
+  directly after ordinary USB enumeration.
 - The Windows application writes only the feature being changed:
   DPI → two command-2 packets; DPI colours → one command-3; polling → one
   command-4; lighting → one command-6; power → one command-7; sensor → one
@@ -580,6 +622,10 @@ is a macro. The rest of the macro region is not interpreted.
   about one second. A read through the IAP channel a few milliseconds after the
   acknowledgement may still show the old value; the hardware tests wait and
   poll for up to ten seconds.
+- The receiver applied the polling and lighting changes before the application
+  read the feature-6 acknowledgement (24–26 ms after `SET_REPORT`). That is
+  additional status evidence for those writes, but it does not prove flash
+  persistence, which cannot be read back over the dongle.
 - Retries reuse the identical packet and sequence. A duplicate immediately
   previous sequence is ignored by the firmware, making the retry safe.
 - The application records acknowledged groups in an app-side journal and skips
@@ -616,6 +662,7 @@ unlimited local profiles, and the `Apply to mouse` action is explicit.
 | Config buttons | 16 | 18 |
 | Config lighting | mode / bright / dir | RGB / mode / bright / dir |
 | Macro support | reference | captured nowhere; basic upload verified on hardware |
+| 2.4 GHz receiver | not described | 04f3:809f, same report-6/status layout; commands 2, 4, 6 captured |
 
 The old `internal/sm809pro/testdata/ref.json` fixtures are retained for the
 macro and LOD encoders that the Windows captures do not exercise. The current
@@ -635,6 +682,8 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
   flash storage.
 - Read-only IAP configuration read and the 0x87-byte layout.
 - Basic firmware macro upload, read-back and erase.
+- 04f3:809f receiver: same feature-6 command/acknowledgement and input-report-4
+  status layout as the wired mouse; DPI, polling and lighting writes captured.
 
 **Strongly inferred**
 
@@ -642,8 +691,9 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 - The lighting brightness/speed and direction bytes mean what the reference
   calls "brightness/speed" and "direction"; no capture varies them, so they
   are preserved but not exposed.
-- The 809f (2.4 GHz) and 809d (Bluetooth) identities use the same report and
-  packet layout as 809e.
+- The remaining shared groups (keys, macros, DPI colours, LOD, power and
+  sensor) behave the same through the 809f receiver.
+- The 809d Bluetooth identity uses the same report and packet layout as 809e.
 - The macro slot mapping and button-16 slot 12.
 - Feature report 5 content is a firmware string; its exact meaning is unknown.
 
@@ -663,11 +713,14 @@ capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 
 ## 14. Questions that need more captures
 
-1. Behaviour of the 04f3:809f dongle and 04f3:809d Bluetooth firmware: status
-   source, link byte, report sizes, whether writes return the same
-   acknowledgement and whether the IAP channel is present.
-2. Lighting brightness/speed and direction: which Windows controls change
+1. Behaviour of the 04f3:809d Bluetooth firmware: status source, link byte,
+   report sizes, whether writes return the same acknowledgement and whether
+   the IAP channel is present.
+2. Receiver writes of keys, macros, DPI colours, LOD, power and sensor
+   commands, and whether the receiver's IAP channel is present (the application
+   refuses it regardless).
+3. Lighting brightness/speed and direction: which Windows controls change
    bytes 2 and 3 of command 6, and what are the valid ranges?
-3. Which Windows operation assigns a macro to buttons 17/18 (if any)?
-4. The reference-only debounce (command 9) and zones (command 10) values on
+4. Which Windows operation assigns a macro to buttons 17/18 (if any)?
+5. The reference-only debounce (command 9) and zones (command 10) values on
    this firmware.

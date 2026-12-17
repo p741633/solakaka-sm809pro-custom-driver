@@ -13,10 +13,13 @@ import (
 // report 4 status records for 04f3:809e.
 
 type usbCapture struct {
-	File          string `json:"file"`
-	TargetAddress int    `json:"targetAddress"`
-	TargetPID     string `json:"targetPID"`
-	Sets          []struct {
+	File                          string `json:"file"`
+	TargetAddress                 int    `json:"targetAddress"`
+	TargetPID                     string `json:"targetPID"`
+	TargetMode                    string `json:"targetMode"`
+	TargetDeviceDescriptor        string `json:"targetDeviceDescriptor"`
+	TargetConfigurationDescriptor string `json:"targetConfigurationDescriptor"`
+	Sets                          []struct {
 		Frame      int    `json:"frame"`
 		Wire       string `json:"wire"`
 		ChecksumOK bool   `json:"checksumOK"`
@@ -29,6 +32,14 @@ type usbCapture struct {
 		Frame int    `json:"frame"`
 		Data  string `json:"data"`
 	} `json:"statusReports"`
+	OtherClassVendorRequests []struct {
+		Frame         int    `json:"frame"`
+		BMRequestType string `json:"bmRequestType"`
+		BRequest      string `json:"bRequest"`
+		WValue        string `json:"wValue"`
+		WIndex        string `json:"wIndex"`
+		WLength       int    `json:"wLength"`
+	} `json:"otherClassVendorRequests"`
 }
 
 type usbFixture struct {
@@ -103,14 +114,38 @@ func compareWire(t *testing.T, name string, got, want []byte) {
 
 func TestUSBPcapFixtureIntegrity(t *testing.T) {
 	f, _ := loadUSBCaptures(t)
-	if f.CaptureCount != 67 || len(f.Captures) != 67 {
-		t.Fatalf("capture count = %d (expected 67)", len(f.Captures))
+	if f.CaptureCount != 70 || len(f.Captures) != 70 {
+		t.Fatalf("capture count = %d (expected 70)", len(f.Captures))
 	}
 	sets, reads, statuses := 0, 0, 0
 	commands := map[byte]int{}
+	targets := map[string]int{}
 	for _, c := range f.Captures {
-		if c.TargetAddress == 0 || c.TargetPID != "809e" {
-			t.Errorf("%s: target address=%d pid=%q", c.File, c.TargetAddress, c.TargetPID)
+		wantMode := ""
+		switch c.TargetPID {
+		case "809e":
+			wantMode = string(ModeWired)
+		case "809f":
+			wantMode = string(ModeWireless)
+		default:
+			t.Errorf("%s: unexpected target PID %q", c.File, c.TargetPID)
+		}
+		targets[c.TargetPID]++
+		if c.TargetAddress == 0 || c.TargetMode != wantMode {
+			t.Errorf("%s: target address=%d pid=%q mode=%q want mode %q",
+				c.File, c.TargetAddress, c.TargetPID, c.TargetMode, wantMode)
+		}
+		devDesc := unhex(t, c.TargetDeviceDescriptor)
+		if len(devDesc) != 18 || devDesc[0] != 0x12 || devDesc[1] != 0x01 {
+			t.Errorf("%s: invalid device descriptor %x", c.File, devDesc)
+		} else if got := string(devDesc[8:12]); got != mustVIDPIDBytes(t, c.TargetPID) {
+			t.Errorf("%s: device descriptor VID:PID = %x, target PID says %s", c.File, got, c.TargetPID)
+		}
+		cfgDesc := unhex(t, c.TargetConfigurationDescriptor)
+		if len(cfgDesc) != 59 || cfgDesc[0] != 0x09 || cfgDesc[1] != 0x02 || cfgDesc[4] != 2 {
+			t.Errorf("%s: unexpected configuration descriptor (%d bytes)", c.File, len(cfgDesc))
+		} else if int(cfgDesc[2])|int(cfgDesc[3])<<8 != len(cfgDesc) {
+			t.Errorf("%s: configuration descriptor length field does not match %d", c.File, len(cfgDesc))
 		}
 		for _, s := range c.Sets {
 			sets++
@@ -148,10 +183,17 @@ func TestUSBPcapFixtureIntegrity(t *testing.T) {
 				t.Errorf("%s frame %d: status rejected: %v", c.File, s.Frame, err)
 			}
 		}
+		for _, r := range c.OtherClassVendorRequests {
+			t.Errorf("%s frame %d: unexpected HID class/vendor control request %+v",
+				c.File, r.Frame, r)
+		}
 	}
 	t.Logf("captures=%d report6Sets=%d ackReads=%d statusReports=%d", len(f.Captures), sets, reads, statuses)
-	if sets != 92 || reads != 92 || statuses != 147 {
-		t.Fatalf("fixture totals sets=%d reads=%d status=%d, want 92/92/147", sets, reads, statuses)
+	if sets != 97 || reads != 97 || statuses != 157 {
+		t.Fatalf("fixture totals sets=%d reads=%d status=%d, want 97/97/157", sets, reads, statuses)
+	}
+	if targets["809e"] != 67 || targets["809f"] != 3 {
+		t.Fatalf("fixture targets = %v, want 67 wired and 3 wireless captures", targets)
 	}
 	for _, c := range []byte{1, 2, 3, 4, 6, 7, 8, 15} {
 		if commands[c] == 0 {
@@ -163,6 +205,198 @@ func TestUSBPcapFixtureIntegrity(t *testing.T) {
 			t.Errorf("capture fixture unexpectedly contains command %d", c)
 		}
 	}
+}
+
+func mustVIDPIDBytes(t *testing.T, pid string) string {
+	t.Helper()
+	switch pid {
+	case "809e":
+		return "\xf3\x04\x9e\x80"
+	case "809f":
+		return "\xf3\x04\x9f\x80"
+	default:
+		t.Fatalf("unexpected captured PID %q", pid)
+		return ""
+	}
+}
+
+// TestWirelessCapturesIdentifyTheReceiver checks the capture evidence for the
+// 2.4 GHz dongle: 04f3:809f, USB bus, the same two-interface configuration as
+// the wired mouse, and the wireless mode identity.
+func TestWirelessCapturesIdentifyTheReceiver(t *testing.T) {
+	_, byFile := loadUSBCaptures(t)
+	wired := byFile["00-charging-status.pcapng"]
+	wiredDev := unhex(t, wired.TargetDeviceDescriptor)
+	for _, name := range []string{
+		"67-2.4ghz-dpi-1600-to-1400.pcapng",
+		"68-2.4ghz-polling-rate-500-to-1000.pcapng",
+		"69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng",
+	} {
+		c, ok := byFile[name]
+		if !ok {
+			t.Fatalf("missing wireless capture %s", name)
+		}
+		if c.TargetPID != "809f" || c.TargetMode != string(ModeWireless) {
+			t.Fatalf("%s: target = %s/%s", name, c.TargetPID, c.TargetMode)
+		}
+		id, ok := LookupIdentity(VendorID, 0x809F)
+		if !ok || id.Mode != ModeWireless || !IdentityMatchesBus(id, BusUSB) || !id.ProtocolSupported() {
+			t.Fatalf("%s: 809f identity = %+v", name, id)
+		}
+		if id.Mode.SupportsMemoryRead() {
+			t.Fatalf("%s: wireless mode claims the wired IAP memory channel", name)
+		}
+		if c.TargetConfigurationDescriptor != wired.TargetConfigurationDescriptor {
+			t.Fatalf("%s: receiver configuration descriptor differs from the wired 809e descriptor", name)
+		}
+		dev := unhex(t, c.TargetDeviceDescriptor)
+		if string(dev[8:12]) == string(wiredDev[8:12]) {
+			t.Fatalf("%s: device descriptor does not distinguish the wireless PID", name)
+		}
+	}
+}
+
+// TestWirelessEncodersMatchCapturedCommands compares the shared production
+// encoders with the 2.4 GHz receiver captures 67-69. The receiver uses the
+// same feature-report-6 command layout as the wired mouse for the commands it
+// was captured applying.
+func TestWirelessEncodersMatchCapturedCommands(t *testing.T) {
+	_, byFile := loadUSBCaptures(t)
+
+	// Capture 67: DPI stage 2 changed from 1600 to 1400 DPI, then a lighting
+	// mode 2 (colorful streaming) refresh with the stored aqua colour.
+	c := byFile["67-2.4ghz-dpi-1600-to-1400.pcapng"]
+	levels := []int{1200, 1400, 2400, 3200, 6400, 16000}
+	compareWire(t, "wireless dpi X",
+		withReportID(EncodeDPI(2, levels, 6, 1, 0x11, captureSeq(captureWire(t, c, 0)))),
+		captureWire(t, c, 0))
+	compareWire(t, "wireless dpi Y",
+		withReportID(EncodeDPI(18, levels, 6, 1, 0x11, captureSeq(captureWire(t, c, 1)))),
+		captureWire(t, c, 1))
+	compareWire(t, "wireless lighting mode 2",
+		withReportID(EncodeLighting(2, 0x00ffff, 0x42, 0x01, captureSeq(captureWire(t, c, 2)))),
+		captureWire(t, c, 2))
+
+	// Capture 68: polling 500 Hz (code 2) to 1000 Hz (code 1). The status
+	// report later in the same capture confirms the receiver applied the code.
+	c = byFile["68-2.4ghz-polling-rate-500-to-1000.pcapng"]
+	compareWire(t, "wireless polling",
+		withReportID(EncodePollRate(1, captureSeq(captureWire(t, c, 0)))),
+		captureWire(t, c, 0))
+
+	// Capture 69: lighting mode 1 (twinkling stars) with the stored aqua colour.
+	c = byFile["69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng"]
+	compareWire(t, "wireless lighting mode 1",
+		withReportID(EncodeLighting(1, 0x00ffff, 0x42, 0x01, captureSeq(captureWire(t, c, 0)))),
+		captureWire(t, c, 0))
+}
+
+// TestWirelessCaptureEvidenceScope records which command groups the receiver
+// captures actually exercise. The other shared groups must stay listed as
+// unverified until a dongle capture or hardware test covers them.
+func TestWirelessCaptureEvidenceScope(t *testing.T) {
+	_, byFile := loadUSBCaptures(t)
+	seen := map[byte]bool{}
+	for _, name := range []string{
+		"67-2.4ghz-dpi-1600-to-1400.pcapng",
+		"68-2.4ghz-polling-rate-500-to-1000.pcapng",
+		"69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng",
+	} {
+		c := byFile[name]
+		for i := range c.Sets {
+			seen[captureWire(t, c, i)[1]] = true
+		}
+		if len(c.StatusReports) == 0 {
+			t.Fatalf("%s: no input-report-4 status evidence", name)
+		}
+		for _, r := range c.Feature6Reads {
+			raw := unhex(t, r.Data)
+			if len(raw) < 2 || raw[0] != CommandReportID || raw[1] != 1 {
+				t.Fatalf("%s frame %d: wireless acknowledgement = %x", name, r.Frame, raw)
+			}
+		}
+	}
+	for _, cmd := range []byte{2, 4, 6} {
+		if !seen[cmd] {
+			t.Errorf("wireless captures do not contain command %d", cmd)
+		}
+	}
+	for _, cmd := range []byte{1, 3, 5, 7, 8, 15, 16, 17} {
+		if seen[cmd] {
+			t.Errorf("wireless captures unexpectedly contain command %d", cmd)
+		}
+	}
+	if got := WirelessCapturedGroups(); len(got) != 3 ||
+		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLight {
+		t.Fatalf("wireless captured groups = %v", got)
+	}
+	unverified := UnverifiedGroupsForMode(ModeWireless)
+	for _, want := range []string{GroupKeys, GroupDPIColor, GroupLOD, GroupPower, GroupSensor} {
+		if !contains(unverified, want) {
+			t.Errorf("wireless unverified groups %v do not contain %s", unverified, want)
+		}
+	}
+	if len(VerifiedGroupsForMode(ModeWired)) != len(AllGroups) {
+		t.Errorf("wired verified groups = %v", VerifiedGroupsForMode(ModeWired))
+	}
+}
+
+// TestWirelessStatusReportsConfirmAppliedChanges checks the receiver's own
+// input-report-4 status, not just the feature-6 acknowledgement. This is the
+// same status record used by the wired application and the compatibility
+// gate.
+func TestWirelessStatusReportsConfirmAppliedChanges(t *testing.T) {
+	_, byFile := loadUSBCaptures(t)
+	parsed := func(name string) []Status {
+		t.Helper()
+		c := byFile[name]
+		out := make([]Status, 0, len(c.StatusReports))
+		for _, r := range c.StatusReports {
+			st, err := ParseStatus(unhex(t, r.Data))
+			if err != nil {
+				t.Fatalf("%s frame %d: %v", name, r.Frame, err)
+			}
+			out = append(out, st)
+		}
+		if len(out) == 0 {
+			t.Fatalf("%s: no status reports", name)
+		}
+		return out
+	}
+
+	// Capture 67 is the receiver with battery at 100% on USB power.
+	for _, st := range parsed("67-2.4ghz-dpi-1600-to-1400.pcapng") {
+		if !st.Link || !st.BatteryValid || st.Battery != 100 || st.Charge != ChargeBattery ||
+			st.Sensor != 0x11 || st.PollingHz != 500 || st.LightingMode != 2 {
+			t.Fatalf("wireless DPI status = %+v", st)
+		}
+	}
+
+	// Capture 68: the polling code changes from 2 (500 Hz) to 1 (1000 Hz)
+	// after the command-4 write.
+	poll := parsed("68-2.4ghz-polling-rate-500-to-1000.pcapng")
+	if poll[0].PollingCode != 2 || poll[0].PollingHz != 500 {
+		t.Fatalf("polling status before write = %d/%d", poll[0].PollingCode, poll[0].PollingHz)
+	}
+	if last := poll[len(poll)-1]; last.PollingCode != 1 || last.PollingHz != 1000 {
+		t.Fatalf("polling status after write = %d/%d", last.PollingCode, last.PollingHz)
+	}
+
+	// Capture 69: the lighting status changes to the mode sent in command 6
+	// (mode 1, twinkling stars).
+	light := parsed("69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng")
+	if last := light[len(light)-1]; last.LightingMode != 1 {
+		t.Fatalf("lighting status after write = %d, want 1", last.LightingMode)
+	}
+}
+
+func contains(list []string, want string) bool {
+	for _, item := range list {
+		if item == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestEncodersMatchCapturedCommands(t *testing.T) {
