@@ -24,7 +24,7 @@ than guessing.
 An old Holtek `04d9:a09f` mouse is not a target. The Holtek protocol and USBFS
 path were removed from this project.
 
-## Permission denied / no accessible hidraw node
+## Permission denied / no accessible USB or hidraw node
 
 This usually means the udev rule did not apply to the current node:
 
@@ -33,12 +33,27 @@ sudo ./packaging/install-udev.sh
 ```
 
 Then unplug/reconnect the mouse. For Bluetooth, reconnect the pairing. You can
-force a hidraw retrigger manually:
+force a USB and hidraw retrigger manually:
 
 ```bash
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
+sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 ```
+
+Check both node types as the desktop user:
+
+```bash
+ls -l /dev/bus/usb/*/*
+ls -l /dev/hidraw*
+test -r /dev/hidrawX && echo "HIDRAW Read: OK" || echo "HIDRAW Read: DENIED"
+test -w /dev/hidrawX && echo "HIDRAW Write: OK" || echo "HIDRAW Write: DENIED"
+```
+
+Expected permissions for the matching nodes are `crw-rw-rw-`. Replace `X`
+with the actual hidraw number. See
+[INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the full USB
+and HIDRAW read/write checks.
 
 Do not run the GUI with sudo. It refuses root by design. Check the **Device**
 page's per-node access details.

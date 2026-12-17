@@ -148,7 +148,8 @@ present, it asks the user to choose instead of guessing.
 
 ### Linux integration
 
-- udev `uaccess` rule for all six target HID identities.
+- udev rules granting read/write access (`MODE="0666"`) to the USB device
+  nodes and HIDRAW nodes for all six target HID identities.
 - GTK/WebKit window, KDE/KWin pointer settings, KDE dialogs and notifications.
 - System/macOS/Windows pointer concepts are not introduced; no Windows-only
   dependency and no Wine.
@@ -182,11 +183,16 @@ go build -o solakaka-sm809pro ./cmd/solakaka-sm809pro
 ```
 
 Install the udev rule once (system operation; the GUI itself must not run as
-root), then reconnect the mouse:
+root), then reconnect the mouse. The installer writes explicit USB and HIDRAW
+`MODE="0666"` rules for the six supported `04f3` identities, reloads udev and
+triggers both subsystems:
 
 ```bash
 sudo ./packaging/install-udev.sh
 ```
+
+The [installation guide](docs/INSTALLATION.md#verify-device-permissions)
+explains how to check the permissions of the connected USB and HIDRAW nodes.
 
 Run:
 

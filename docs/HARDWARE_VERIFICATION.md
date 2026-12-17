@@ -21,12 +21,23 @@ and live-status gate for both groups.
    ```bash
    sudo ./packaging/install-udev.sh
    ```
-3. Run the GUI as the normal desktop user. Do not use sudo.
-4. Confirm that the mouse has a recent local backup:
+3. Verify that the connected mode's USB and HIDRAW nodes have permissions
+   equivalent to `crw-rw-rw-`:
+   ```bash
+   ls -l /dev/bus/usb/*/*
+   ls -l /dev/hidraw*
+   ```
+   Run the read/write checks from
+   [INSTALLATION.md](INSTALLATION.md#verify-device-permissions) as the normal
+   desktop user and record the result for each connection mode. These checks
+   have not been performed by this build because no target hardware was
+   attached.
+4. Run the GUI as the normal desktop user. Do not use sudo.
+5. Confirm that the mouse has a recent local backup:
    the app creates a full-store backup before every device write.
-5. Do not update/flash firmware at any point. This application has no firmware
+6. Do not update/flash firmware at any point. This application has no firmware
    update function.
-6. For the first pass, use a simple test profile and avoid assigning the
+7. For the first pass, use a simple test profile and avoid assigning the
    primary Left/Right clicks (they are locked).
 
 ## Read-only pass — every connection mode

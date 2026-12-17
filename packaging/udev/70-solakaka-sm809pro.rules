@@ -1,22 +1,32 @@
 # SOLAKAKA SM809 Pro Tri-Mode (Elan VID 04f3)
 #
 # The configuration channel is HID feature report 6 (status feature report 5,
-# input report 4). Linux exposes it as a /dev/hidraw node, so the active local
-# desktop session needs access to that node. The uaccess tag grants the
-# logged-in desktop user access without making the node world-writable or
-# running the GUI as root.
+# input report 4). Linux exposes it as a /dev/hidraw node, and the matching
+# USB device node lives under /dev/bus/usb. Both node types are set to
+# MODE="0666" for the six supported identities so the local desktop user can
+# open the device without running the GUI as root.
 #
 # Reference PID group (04f3:026e wired, 04f3:026f 2.4 GHz, 04f3:026d Bluetooth)
 # and the PID group reported by the physical SM809 Pro used for this project
 # (04f3:809e, 04f3:809f, 04f3:809d). The application still applies its HID
 # descriptor and live status gate before enabling any configuration write.
 #
-# Matching KERNELS against the HID device name covers USB and Bluetooth nodes.
-# After installing or changing this rule, reload udev and unplug/reconnect the
-# mouse (for Bluetooth, reconnect the pairing).
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:026E*", TAG+="uaccess"
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:026F*", TAG+="uaccess"
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:026D*", TAG+="uaccess"
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:809E*", TAG+="uaccess"
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:809F*", TAG+="uaccess"
-SUBSYSTEM=="hidraw", KERNELS=="*04F3:809D*", TAG+="uaccess"
+# Rules are limited to these exact VID/PID pairs; no vendor-wide rule is
+# installed. After installing or changing this file, reload udev and
+# unplug/reconnect the mouse (for Bluetooth, reconnect the pairing).
+#
+# USB devices
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026e", MODE="0666"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026f", MODE="0666"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="026d", MODE="0666"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809e", MODE="0666"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809f", MODE="0666"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04f3", ATTR{idProduct}=="809d", MODE="0666"
+
+# HIDRAW devices
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026e", MODE="0666"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026f", MODE="0666"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="026d", MODE="0666"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809e", MODE="0666"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809f", MODE="0666"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04f3", ATTRS{idProduct}=="809d", MODE="0666"

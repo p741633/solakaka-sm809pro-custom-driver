@@ -102,10 +102,11 @@ rejected with an explanation instead of being silently changed.
 
 The bundled rule is
 [`packaging/udev/70-solakaka-sm809pro.rules`](../packaging/udev/70-solakaka-sm809pro.rules).
-It matches hidraw nodes by the HID device kernel name for all six identifiers
-and adds `TAG+="uaccess"`. It does not make the nodes world-writable. The
-application checks access at runtime and reports `permission-denied` rather
-than detaching drivers or asking for root.
+It contains explicit `MODE="0666"` rules for the matching USB device nodes and
+HIDRAW nodes of all six identifiers. The rules are limited to the exact VID/PID
+pairs; there is no vendor-wide rule. The application checks access at runtime
+and reports `permission-denied` rather than detaching drivers or asking for
+root.
 
 Install it with:
 
@@ -115,7 +116,8 @@ sudo ./packaging/install-udev.sh
 
 Then unplug/reconnect the mouse. For Bluetooth, disconnect and reconnect the
 pairing. The **Device** page shows the current udev check and the per-node
-access state. The GUI refuses to run as root.
+access state. The GUI refuses to run as root. To verify permissions directly,
+see [INSTALLATION.md](INSTALLATION.md#verify-device-permissions).
 
 ## Hardware questions still open
 

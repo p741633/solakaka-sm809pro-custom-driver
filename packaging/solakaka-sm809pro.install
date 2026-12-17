@@ -1,14 +1,20 @@
 post_install() {
+  if command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=hidraw >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3 >/dev/null 2>&1 || true
+  fi
   cat <<'MSG'
 SOLAKAKA SM809 Pro Control installed.
 
-The udev rule for the supported 04f3 SM809 Pro HID identities is installed
-under /usr/lib/udev/rules.d/70-solakaka-sm809pro.rules. If the mouse was
-already connected before installation, its hidraw node may not have the new
-ACL yet. Unplug and reconnect the mouse, or run:
+The udev rule for the six supported 04f3 SM809 Pro identities is installed
+under /usr/lib/udev/rules.d/70-solakaka-sm809pro.rules. It sets MODE="0666"
+on the matching USB device nodes and HIDRAW nodes. If the mouse was already
+connected before installation, unplug and reconnect it, or run:
 
   sudo udevadm control --reload-rules
   sudo udevadm trigger --subsystem-match=hidraw
+  sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f3
 
 For Bluetooth, disconnect and reconnect the mouse pairing after installing the
 rule. Run the GUI as your normal desktop user, never with sudo.

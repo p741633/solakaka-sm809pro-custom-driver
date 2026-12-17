@@ -82,10 +82,12 @@ the real desktop.
 
 ## Permissions and session
 
-The bundled udev rule uses `TAG+="uaccess"`, the logind/freedesktop mechanism
-that grants the active seat user access to the specific hidraw node. It does
-not set world-writable mode and the GUI never invokes `sudo`. See
-[INSTALLATION.md](INSTALLATION.md) for the commands and
+The bundled udev rule sets `MODE="0666"` on the specific USB device nodes and
+HIDRAW nodes of the six supported identities, so the normal desktop user can
+open them without the GUI invoking `sudo`. The rules match only those exact
+VID/PID pairs and do not add a vendor-wide rule. See
+[INSTALLATION.md](INSTALLATION.md#verify-device-permissions) for the permission
+checks, [INSTALLATION.md](INSTALLATION.md) for the commands, and
 [`packaging/udev/70-solakaka-sm809pro.rules`](../packaging/udev/70-solakaka-sm809pro.rules).
 
 The GUI refuses to run as root. The udev rule is installed separately with
