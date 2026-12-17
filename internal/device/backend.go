@@ -169,7 +169,7 @@ func findRoles(d RawDevice) roleSet {
 // carry the read-only settings-memory channel.
 func IsReadbackSupported(d RawDevice, compat Compatibility) bool {
 	id, ok := sm809pro.LookupIdentity(d.HID.VID, d.HID.PID)
-	return ok && id.Mode.SupportsMemoryRead() && compat.IAPAvailable
+	return ok && id.Mode.SupportsMemoryRead() && compat.IAPAvailable && compat.ProtocolSupported
 }
 
 // Verify performs the strict compatibility gate and a live, read-only
@@ -195,13 +195,33 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	} else {
 		add("HID transport bus matches the PID's connection mode", false, "identity is not in the supported list")
 	}
+	protocolSupported := idOK && id.ProtocolSupported()
+	protocolDetail := "the captured 18-button Windows-application packet layout is implemented for the 04f3:809x PID group"
+	if idOK && !protocolSupported {
+		protocolDetail = "the reference 04f3:026x web-driver layout (16 buttons, mode-only lighting) differs from the captured Windows application and is not implemented in this build"
+	} else if !idOK {
+		protocolDetail = "identity is not supported"
+	}
+	checks = append(checks, Check{
+		Name:   "A packet layout is implemented for this identity",
+		OK:     protocolSupported,
+		Detail: protocolDetail,
+	})
 	roles := findRoles(d)
 	add("A vendor HID collection (usage page 0x000A) exists", roles.vendorCollections > 0,
 		fmt.Sprintf("found %d vendor collection(s)", roles.vendorCollections))
 	add("Status input report 4 exists with at least 10 data bytes", roles.hasInput,
 		inputDetail(roles))
-	add("Status poll feature report 5 exists with at least 10 data bytes", roles.hasStatus,
-		featureDetail(roles, sm809pro.StatusFeatureReportID))
+	if roles.hasStatus {
+		// Informational only: the captured Windows application consumes
+		// status from input report 4. On the physical SM809 Pro feature
+		// report 5 returns a firmware string, not a status record.
+		checks = append(checks, Check{
+			Name:   "Feature report 5 is present (optional status fallback)",
+			OK:     true,
+			Detail: featureDetail(roles, sm809pro.StatusFeatureReportID),
+		})
+	}
 	add("Command feature report 6 exists with at least 31 data bytes", roles.hasCommand,
 		featureDetail(roles, sm809pro.CommandReportID))
 	if idOK {
@@ -235,51 +255,21 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	add("Live command HID descriptor matches the protocol", true,
 		fmt.Sprintf("feature report 6: %d data bytes", featureBytes(cmdDesc, sm809pro.CommandReportID)))
 
-	// Select the status feature node. It may be the same node as the command
-	// channel or a separate HID interface; each handle is identity-checked.
-	statusHandle := cmdHandle
-	statusDesc := cmdDesc
-	if roles.status.Path != roles.command.Path {
-		h, err := hidraw.OpenRead(roles.status.Path)
-		if err != nil {
-			add("Status feature-report node can be opened for the read-only probe", false, err.Error())
-			return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, stateForOpenError(err), "cannot open the status channel: "+err.Error())}
-		}
-		statusHandle = h
-		defer h.Close()
-		_, liveDesc, _, err := liveNode(h, d.HID, func(info sm809pro.DescriptorInfo) bool {
-			return info.VendorCollections > 0 && hasFeature(info, sm809pro.StatusFeatureReportID, 10)
-		})
-		if err != nil {
-			add("Live status HID descriptor matches the protocol", false, err.Error())
-			return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, stateForOpenError(err), "the status channel changed during verification: "+err.Error())}
-		}
-		// Recompute data length from the same handle's descriptor.
-		statusDesc = liveDesc
-		add("Live status HID descriptor matches the protocol", true,
-			fmt.Sprintf("feature report 5: %d data bytes", featureBytes(statusDesc, sm809pro.StatusFeatureReportID)))
-	}
-	dataLen := featureBytes(statusDesc, sm809pro.StatusFeatureReportID)
-	if dataLen < 10 {
-		add("Feature report 5 has a usable status length", false, fmt.Sprintf("data length %d", dataLen))
-		return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, "incompatible", "feature report 5 is too short for status")}
-	}
-	raw, err := statusHandle.GetFeature(sm809pro.StatusFeatureReportID, dataLen)
-	if err != nil {
-		add("Read-only feature report 5 probe returns a plausible status", false, err.Error())
-		state := stateForOpenError(err)
+	// The Windows application consumes status from input report 4 on the
+	// vendor interface. Feature report 5 is only a fallback: on the physical
+	// SM809 Pro it returns a firmware string instead of a status record.
+	status, raw, serr := b.readStatus(ctx, d, roles)
+	if serr != nil {
+		add("Live status report is readable and plausible", false, serr.Error())
+		state := stateForOpenError(serr)
 		if state == "" || state == "incompatible" {
 			state = "verification-failed"
 		}
-		return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, state, "the read-only status probe failed: "+err.Error())}
+		return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, state, "the read-only status probe failed: "+serr.Error())}
 	}
-	status, perr := sm809pro.ParseStatus(raw)
-	if perr != nil {
-		add("Read-only feature report 5 probe returns a plausible status", false, perr.Error())
-		return Verification{Compatibility: compatibilityWith(fail("", "").Compatibility, checks, "verification-failed", "feature report 5 returned bytes that do not match the SM809 Pro status layout: "+perr.Error())}
-	}
-	add("Read-only feature report 5 probe returns a plausible status", true,
-		fmt.Sprintf("link=%v sensor=0x%02x (%s) polling=%dHz", status.Link, status.Sensor, status.SensorName, status.PollingHz))
+	add("Live status report is readable and plausible", true,
+		fmt.Sprintf("report 0x%02x link=%v sensor=0x%02x (%s) polling=%dHz",
+			status.ReportID, status.Link, status.Sensor, status.SensorName, status.PollingHz))
 
 	// The IAP flash-read channel is optional for command writes. It exists on
 	// the wired configuration interface only, so it is a capability, not a
@@ -292,7 +282,7 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	}
 	compat := Compatibility{
 		State:               "verified",
-		Detail:              "HID report descriptors and a read-only feature-report 5 probe match the SM809 Pro protocol. No configuration packet was sent.",
+		Detail:              "HID report descriptors and a live input-report 4 status report match the SM809 Pro protocol. No configuration packet was sent.",
 		Checks:              checks,
 		ReportDescriptorHex: spacedHex(cmdDescBytes),
 		CommandNode:         roles.command.Path,
@@ -300,6 +290,8 @@ func (b RealBackend) Verify(ctx context.Context, d RawDevice) Verification {
 		InputNode:           pathIf(roles.hasInput, roles.input.Path),
 		IAPNode:             pathIf(roles.hasIAP, roles.iap.Path),
 		IAPAvailable:        roles.hasIAP,
+		ProtocolSupported:   protocolSupported,
+		ProtocolDetail:      protocolDetail,
 		CheckedAt:           now,
 	}
 	compat.Checks = checks
@@ -395,37 +387,93 @@ func liveNode(h *hidraw.Handle, expected hidraw.Device, ok func(sm809pro.Descrip
 	return info, desc, raw, nil
 }
 
-// ReadStatus performs the same read-only feature-report-5 status poll used by
-// the vendor tools. It never opens the command report for writing.
+// statusReadTimeout bounds how long the input-report stream is watched. The
+// device pushes input report 4 about every five seconds; seven seconds gives
+// one full period plus scheduling slack.
+const statusReadTimeout = 7 * time.Second
+
+// readStatus obtains the live status the captured Windows application uses:
+// input report 4 from the vendor interface. Some firmware also answers feature
+// report 5 with a status record (the reference project uses it), so that is
+// tried first as a fast compatibility path. A feature-report response that does
+// not pass ParseStatus is not trusted; on the physical SM809 Pro it is a
+// firmware string. Every source is validated by ParseStatus.
+func (b RealBackend) readStatus(ctx context.Context, d RawDevice, roles roleSet) (sm809pro.Status, []byte, error) {
+	var errs []error
+	if roles.hasStatus {
+		h, err := hidraw.OpenRead(roles.status.Path)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("open feature report 5 node %s: %w", roles.status.Path, err))
+		} else {
+			_, desc, _, lerr := liveNode(h, d.HID, func(info sm809pro.DescriptorInfo) bool {
+				return info.VendorCollections > 0 && hasFeature(info, sm809pro.StatusFeatureReportID, 10)
+			})
+			if lerr != nil {
+				errs = append(errs, fmt.Errorf("feature report 5 descriptor: %w", lerr))
+			} else {
+				n := featureBytes(desc, sm809pro.StatusFeatureReportID)
+				raw, rerr := h.GetFeature(sm809pro.StatusFeatureReportID, n)
+				if rerr != nil {
+					errs = append(errs, fmt.Errorf("feature report 5 read: %w", rerr))
+				} else if st, perr := sm809pro.ParseStatus(raw); perr != nil {
+					errs = append(errs, fmt.Errorf("feature report 5 is not a status report: %w", perr))
+				} else {
+					_ = h.Close()
+					return st, raw, nil
+				}
+			}
+			_ = h.Close()
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return sm809pro.Status{}, nil, err
+	}
+	if !roles.hasInput {
+		errs = append(errs, errors.New("input report 4 is not present"))
+		return sm809pro.Status{}, nil, errors.Join(errs...)
+	}
+	h, err := hidraw.OpenInput(roles.input.Path)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("open input node %s: %w", roles.input.Path, err))
+		return sm809pro.Status{}, nil, errors.Join(errs...)
+	}
+	defer h.Close()
+	_, _, _, lerr := liveNode(h, d.HID, func(info sm809pro.DescriptorInfo) bool {
+		return info.VendorCollections > 0 && hasInput(info, sm809pro.StatusInputReportID, 10)
+	})
+	if lerr != nil {
+		errs = append(errs, fmt.Errorf("input node descriptor: %w", lerr))
+		return sm809pro.Status{}, nil, errors.Join(errs...)
+	}
+	rctx, cancel := context.WithTimeout(ctx, statusReadTimeout)
+	defer cancel()
+	for {
+		raw, rerr := h.ReadInput(rctx)
+		if rerr != nil {
+			errs = append(errs, fmt.Errorf("input report 4: %w", rerr))
+			break
+		}
+		if len(raw) < 2 || raw[0] != sm809pro.StatusInputReportID {
+			continue
+		}
+		st, perr := sm809pro.ParseStatus(raw)
+		if perr == nil {
+			return st, raw, nil
+		}
+		errs = append(errs, fmt.Errorf("input report 4: %w", perr))
+	}
+	return sm809pro.Status{}, nil, errors.Join(errs...)
+}
+
+// ReadStatus performs one read-only status acquisition. On the captured SM809
+// Pro it reads the pushed input report 4; feature report 5 is only a validated
+// fallback. It never opens the command report for writing.
 func (b RealBackend) ReadStatus(ctx context.Context, d RawDevice) (sm809pro.Status, []byte, error) {
 	if err := ctx.Err(); err != nil {
 		return sm809pro.Status{}, nil, err
 	}
 	roles := findRoles(d)
-	if !roles.hasStatus {
-		return sm809pro.Status{}, nil, errors.New("feature report 5 status channel was not found")
-	}
-	h, err := hidraw.OpenRead(roles.status.Path)
-	if err != nil {
-		return sm809pro.Status{}, nil, err
-	}
-	defer h.Close()
-	_, desc, _, err := liveNode(h, d.HID, func(info sm809pro.DescriptorInfo) bool {
-		return info.VendorCollections > 0 && hasFeature(info, sm809pro.StatusFeatureReportID, 10)
-	})
-	if err != nil {
-		return sm809pro.Status{}, nil, err
-	}
-	n := featureBytes(desc, sm809pro.StatusFeatureReportID)
-	raw, err := h.GetFeature(sm809pro.StatusFeatureReportID, n)
-	if err != nil {
-		return sm809pro.Status{}, nil, err
-	}
-	status, err := sm809pro.ParseStatus(raw)
-	if err != nil {
-		return sm809pro.Status{}, raw, err
-	}
-	return status, raw, nil
+	return b.readStatus(ctx, d, roles)
 }
 
 // ApplyGroups re-verifies the live device, checks the link through the
@@ -474,44 +522,19 @@ func (b RealBackend) ApplyGroups(ctx context.Context, d RawDevice, groups []Comm
 		return ApplyResult{Err: err}
 	}
 	defer cmd.Close()
-	_, cmdDesc, _, err := liveNode(cmd, fresh.HID, func(info sm809pro.DescriptorInfo) bool {
+	_, _, _, err = liveNode(cmd, fresh.HID, func(info sm809pro.DescriptorInfo) bool {
 		return info.VendorCollections > 0 && hasFeature(info, sm809pro.CommandReportID, sm809pro.CommandReportDataLen)
 	})
 	if err != nil {
 		return ApplyResult{Err: fmt.Errorf("command channel failed live verification: %w", err)}
 	}
 
-	// Check that the mouse is actually online using the read-only status
-	// report on the status node. The dongle can stay plugged in while the
-	// mouse is off; configuration must not be attempted then.
-	statusHandle := cmd
-	statusDesc := cmdDesc
-	if roles.hasStatus && roles.status.Path != roles.command.Path {
-		h, err := hidraw.OpenRead(roles.status.Path)
-		if err != nil {
-			return ApplyResult{Err: fmt.Errorf("cannot open the status channel: %w", err)}
-		}
-		defer h.Close()
-		_, desc, _, err := liveNode(h, fresh.HID, func(info sm809pro.DescriptorInfo) bool {
-			return info.VendorCollections > 0 && hasFeature(info, sm809pro.StatusFeatureReportID, 10)
-		})
-		if err != nil {
-			return ApplyResult{Err: fmt.Errorf("status channel failed live verification: %w", err)}
-		}
-		statusHandle = h
-		statusDesc = desc
-	}
-	statusLen := featureBytes(statusDesc, sm809pro.StatusFeatureReportID)
-	if statusLen < 10 {
-		return ApplyResult{Err: errors.New("feature report 5 status length is unusable; no packet was sent")}
-	}
-	rawStatus, err := statusHandle.GetFeature(sm809pro.StatusFeatureReportID, statusLen)
+	// Check that the mouse is actually online using the read-only input
+	// report 4 status stream. The dongle can stay plugged in while the mouse
+	// is off; configuration must not be attempted then.
+	status, _, err := b.readStatus(ctx, *fresh, roles)
 	if err != nil {
 		return ApplyResult{Err: fmt.Errorf("cannot read the live status before writing: %w", err)}
-	}
-	status, err := sm809pro.ParseStatus(rawStatus)
-	if err != nil {
-		return ApplyResult{Err: fmt.Errorf("live status before writing is not plausible: %w", err)}
 	}
 	if !status.Link {
 		return ApplyResult{Err: errors.New("the mouse reports that it is offline; no packet was sent")}

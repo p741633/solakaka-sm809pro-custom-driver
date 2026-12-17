@@ -83,6 +83,16 @@ func IdentityMatchesBus(id Identity, bus uint16) bool {
 	return bus == id.Bus
 }
 
+// ProtocolSupported reports whether this build implements the captured
+// 18-button Windows-application packet layout for the identity's PID group.
+// The reference 026x group used a different web-driver layout (16 buttons,
+// mode-only lighting, different padding); it is still detected for
+// diagnostics, but writing the 809x layout to it would be an unverified
+// operation, so the write gate stays closed.
+func (id Identity) ProtocolSupported() bool {
+	return id.Group == "809x"
+}
+
 // Button is one physical button assignment. For Kind=="macro", Code is
 // derived from the referenced macro when packets are built; MacroID is the
 // authoritative link. For all other kinds Code is the three protocol bytes.
@@ -126,10 +136,17 @@ type PerformanceConfig struct {
 	Ripple        bool `json:"ripple"`
 }
 
-// LightingConfig is the SM809 lighting mode. The SM809 scheme's modes do not
-// carry brightness, speed or RGB values, so those fields do not exist here.
+// LightingConfig is command 6's state. The Windows application sends a fixed
+// scheme byte (0x00), a mode, a brightness/speed byte, a direction byte and an
+// RGB colour. Modes 0..7 are effects and mode 15 is "always on" with the
+// colour. The brightness/speed and direction bytes were constant in every
+// supplied capture, so they are preserved but not exposed as verified user
+// controls.
 type LightingConfig struct {
-	Mode int `json:"mode"`
+	Mode            int    `json:"mode"`
+	Color           string `json:"color,omitempty"`
+	BrightnessSpeed int    `json:"brightnessSpeed,omitempty"`
+	Direction       int    `json:"direction,omitempty"`
 }
 
 // ProfileConfig is the protocol-level portion of a local profile.
@@ -140,27 +157,33 @@ type ProfileConfig struct {
 	Lighting    LightingConfig     `json:"lighting"`
 }
 
-// DefaultDPIColors is the vendor default eight-colour palette. The first six
-// are the usual DPI-stage colours; the remaining entries are preserved storage.
-var DefaultDPIColors = [8]string{"#ff0000", "#0000ff", "#00ff00", "#ffff00", "#00ffff", "#ff00ff", "#ff6b6b", "#4ecdc4"}
+// DefaultDPIColors is the factory eight-colour palette read from the mouse
+// through the wired IAP channel. The web-driver reference used #ff6b6b and
+// #4ecdc4 for the last two entries; the captured firmware uses #e26b0a and
+// #ffffff.
+var DefaultDPIColors = [8]string{"#ff0000", "#0000ff", "#00ff00", "#ffff00", "#00ffff", "#ff00ff", "#e26b0a", "#ffffff"}
 
-// DefaultButton returns the factory assignment of one button. The table is
-// the SM809 web-driver default from the reference project.
+// defaultButtonFactory constructs a button with the given kind and code.
 func defaultButtonFactory(kind string, code [3]int) Button {
 	return Button{Kind: kind, Code: code}
 }
 
-// DefaultButtons is the factory button table of the SM809.
+// DefaultButtons is the button table observed from the Windows application and
+// the factory configuration. Button 10's captured Windows-application default
+// is rapid fire 16 ms × 2 (the device flash read showed 50 ms × 2); the capture
+// is treated as the application reference. Buttons 17 and 18 are part of the
+// real 18-button layout; their captured default actions are mouse bits 0x20 and
+// 0x40 (strongly inferred to be wheel up/down).
 func DefaultButtons() [NumButtons]Button {
 	return [NumButtons]Button{
 		defaultButtonFactory(KindKey, [3]int{112, 8, 7}),     // 1  Win+D
 		defaultButtonFactory(KindKey, [3]int{112, 0, 31}),    // 2  "2"
-		defaultButtonFactory(KindKey, [3]int{112, 0, 30}),    // 3  "1"
+		defaultButtonFactory(KindKey, [3]int{112, 0, 32}),    // 3  "3"
 		defaultButtonFactory(KindMouse, [3]int{16, 16, 0}),   // 4  forward
-		defaultButtonFactory(KindKey, [3]int{112, 0, 33}),    // 5  "4"
-		defaultButtonFactory(KindKey, [3]int{112, 0, 32}),    // 6  "3"
-		defaultButtonFactory(KindKey, [3]int{112, 0, 35}),    // 7  "6"
-		defaultButtonFactory(KindKey, [3]int{112, 0, 34}),    // 8  "5"
+		defaultButtonFactory(KindKey, [3]int{112, 0, 34}),    // 5  "5"
+		defaultButtonFactory(KindKey, [3]int{112, 0, 35}),    // 6  "6"
+		defaultButtonFactory(KindKey, [3]int{112, 0, 36}),    // 7  "7"
+		defaultButtonFactory(KindKey, [3]int{112, 0, 37}),    // 8  "8"
 		defaultButtonFactory(KindMouse, [3]int{16, 8, 0}),    // 9  back
 		defaultButtonFactory(KindFire, [3]int{48, 16, 2}),    // 10 fire
 		defaultButtonFactory(KindMedia, [3]int{128, 148, 1}), // 11 This PC
@@ -169,6 +192,8 @@ func DefaultButtons() [NumButtons]Button {
 		defaultButtonFactory(KindMouse, [3]int{16, 4, 0}),    // 14 middle click
 		defaultButtonFactory(KindDPI, [3]int{64, 2, 0}),      // 15 DPI+
 		defaultButtonFactory(KindDPI, [3]int{64, 3, 0}),      // 16 DPI-
+		defaultButtonFactory(KindMouse, [3]int{16, 32, 0}),   // 17 mouse bit 0x20
+		defaultButtonFactory(KindMouse, [3]int{16, 64, 0}),   // 18 mouse bit 0x40
 	}
 }
 
@@ -198,11 +223,13 @@ func DefaultPerformanceConfig(sensorType int) PerformanceConfig {
 			Colors:      DefaultDPIColors,
 			ActiveStage: 2,
 		},
-		PollingRateHz: 1000,
+		// The factory status report after command 15 reported polling code 2
+		// (500 Hz) and lighting-off-while-moving enabled.
+		PollingRateHz: 500,
 		LOD:           2,
 		SleepMinutes:  20,
 		MoveWakeup:    true,
-		MoveLightOff:  false,
+		MoveLightOff:  true,
 		AngleSnap:     false,
 		MotionSync:    true,
 		Ripple:        false,
@@ -210,7 +237,46 @@ func DefaultPerformanceConfig(sensorType int) PerformanceConfig {
 }
 
 // DefaultLightingConfig returns the vendor default lighting mode.
-func DefaultLightingConfig() LightingConfig { return LightingConfig{Mode: 2} }
+func DefaultLightingConfig() LightingConfig {
+	return LightingConfig{
+		Mode:            2,
+		Color:           "#00ffff",
+		BrightnessSpeed: DefaultLightingBrightnessSpeed,
+		Direction:       DefaultLightingDirection,
+	}
+}
+
+// ValidLightingMode reports whether the firmware uses the mode. The Windows
+// application uses 0..7 for effects and 15 for always-on; 8..10 were the
+// web-driver's red/green/blue aliases and are migrated to mode 15.
+func ValidLightingMode(mode int) bool {
+	return (mode >= 0 && mode <= 7) || mode == 15
+}
+
+// MigrateLighting converts old web-driver lighting values to the captured
+// Windows-application model. Missing captured constants are filled in. It is
+// used only for profiles/imports created by older versions.
+func MigrateLighting(l LightingConfig) LightingConfig {
+	if l.Color == "" {
+		l.Color = "#00ffff"
+	}
+	if l.BrightnessSpeed == 0 && l.Direction == 0 {
+		l.BrightnessSpeed = DefaultLightingBrightnessSpeed
+		l.Direction = DefaultLightingDirection
+	}
+	if l.Direction == 0 {
+		l.Direction = DefaultLightingDirection
+	}
+	switch l.Mode {
+	case 8:
+		l.Mode, l.Color = 15, "#ff0000"
+	case 9:
+		l.Mode, l.Color = 15, "#00ff00"
+	case 10:
+		l.Mode, l.Color = 15, "#0000ff"
+	}
+	return l
+}
 
 // DefaultProfileConfig returns a complete default profile.
 func DefaultProfileConfig(sensorType int) ProfileConfig {
@@ -282,6 +348,9 @@ func ResolveButtons(pc ProfileConfig) ([NumButtons]KeyCode, map[int]Macro, error
 	}
 	for i, b := range pc.Buttons {
 		if b.Kind == KindMacro {
+			if i+1 > 16 {
+				return codes, nil, fmt.Errorf("button %d: hardware macro slots are not verified for buttons 17 and 18", i+1)
+			}
 			m, ok := macroByID[b.MacroID]
 			if !ok {
 				return codes, nil, fmt.Errorf("button %d: macro %q was not found", i+1, b.MacroID)
@@ -344,6 +413,9 @@ func ValidateLocal(pc ProfileConfig) error {
 				return fmt.Errorf("button %d is locked to %s and cannot be reassigned", n, ProtectedButtonNumbers[n])
 			}
 		}
+		if n > 16 && (b.Kind == KindMacro || b.Code[0] == 144) {
+			return fmt.Errorf("button %d: hardware macro slots for buttons 17 and 18 are not verified on the SM809 Pro", n)
+		}
 		for _, v := range b.Code {
 			if v < 0 || v > 255 {
 				return fmt.Errorf("button %d: code bytes must be 0..255", n)
@@ -363,8 +435,17 @@ func ValidateLocal(pc ProfileConfig) error {
 			}
 		}
 	}
-	if pc.Lighting.Mode < 0 || pc.Lighting.Mode > 10 {
-		return fmt.Errorf("lighting mode %d is outside 0..10", pc.Lighting.Mode)
+	if !ValidLightingMode(pc.Lighting.Mode) {
+		return fmt.Errorf("lighting mode %d is not one of the firmware modes 0..7 or 15", pc.Lighting.Mode)
+	}
+	if _, err := ParseColor(pc.Lighting.Color); err != nil {
+		return fmt.Errorf("lighting colour: %w", err)
+	}
+	if pc.Lighting.BrightnessSpeed < 0 || pc.Lighting.BrightnessSpeed > 255 {
+		return errors.New("lighting brightness/speed byte must be 0..255")
+	}
+	if pc.Lighting.Direction < 0 || pc.Lighting.Direction > 255 {
+		return errors.New("lighting direction byte must be 0..255")
 	}
 	return validatePerformanceBasic(pc.Performance)
 }
@@ -405,8 +486,8 @@ func ValidateForApply(pc ProfileConfig, sensorType, maxPollingCode int) error {
 	if err := ValidateLocal(pc); err != nil {
 		return err
 	}
-	if pc.Lighting.Mode < 0 || pc.Lighting.Mode > 10 {
-		return fmt.Errorf("lighting mode %d is outside 0..10", pc.Lighting.Mode)
+	if !ValidLightingMode(pc.Lighting.Mode) {
+		return fmt.Errorf("lighting mode %d is not one of the firmware modes 0..7 or 15", pc.Lighting.Mode)
 	}
 	si, ok := Sensors[sensorType]
 	if !ok {
@@ -414,8 +495,8 @@ func ValidateForApply(pc ProfileConfig, sensorType, maxPollingCode int) error {
 	}
 	for i := 0; i < pc.Performance.DPI.StageCount; i++ {
 		v := pc.Performance.DPI.Stages[i]
-		if v < si.Step*2 || v > si.MaxDPI || v%si.Step != 0 {
-			return fmt.Errorf("DPI stage %d: %d is not valid for %s (allowed %d..%d in steps of %d)", i+1, v, si.Name, si.Step*2, si.MaxDPI, si.Step)
+		if v < si.MinDPI || v > si.MaxDPI || v%si.Step != 0 {
+			return fmt.Errorf("DPI stage %d: %d is not valid for %s (allowed %d..%d in steps of %d)", i+1, v, si.Name, si.MinDPI, si.MaxDPI, si.Step)
 		}
 	}
 	allowed := SupportedPollingRates(maxPollingCode)

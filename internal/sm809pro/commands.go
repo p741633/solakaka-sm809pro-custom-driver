@@ -114,10 +114,14 @@ func BuildGroup(key string, pc ProfileConfig, sensorType int, seq func() byte) (
 	case GroupSensor:
 		return [][]byte{EncodeSensor(pc.Performance.AngleSnap, pc.Performance.MotionSync, pc.Performance.Ripple, seq)}, nil
 	case GroupLight:
-		if pc.Lighting.Mode < 0 || pc.Lighting.Mode > 10 {
-			return nil, fmt.Errorf("lighting mode %d is outside 0..10", pc.Lighting.Mode)
+		if !ValidLightingMode(pc.Lighting.Mode) {
+			return nil, fmt.Errorf("lighting mode %d is not one of the firmware modes 0..7 or 15", pc.Lighting.Mode)
 		}
-		return [][]byte{EncodeLighting(pc.Lighting.Mode, seq)}, nil
+		color, err := ParseColor(pc.Lighting.Color)
+		if err != nil {
+			return nil, fmt.Errorf("lighting colour: %w", err)
+		}
+		return [][]byte{EncodeLighting(pc.Lighting.Mode, color, byte(pc.Lighting.BrightnessSpeed), byte(pc.Lighting.Direction), seq)}, nil
 	default:
 		return nil, fmt.Errorf("unknown command group %q", key)
 	}

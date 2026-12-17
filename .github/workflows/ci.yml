@@ -39,6 +39,20 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Verify USBPcap fixture is up to date
+        run: |
+          python3 tools/usbpcap_extract.py --out /tmp/usbpcap.json
+          cmp /tmp/usbpcap.json internal/sm809pro/testdata/usbpcap.json
+
+      - name: Compile hardware-tagged tests
+        run: go test -tags hardware ./internal/device -run '^$'
+
+      - name: Check JavaScript and Python syntax
+        run: |
+          node --check web/app.js
+          node --check web/keys.js
+          python3 -m py_compile tests/ui_smoke.py tools/usbpcap_extract.py
+
       - name: Test
         run: go test -count=1 ./...
 

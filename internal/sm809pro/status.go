@@ -14,9 +14,10 @@ const (
 	ChargeFull     = 2
 )
 
-// Status is the decoded input report 4 / feature report 5 layout. The fields
-// follow the reverse-engineered layout; a report that does not pass
-// ParseStatus is never used as evidence or displayed as a real reading.
+// Status is the decoded input report 4 layout. Feature report 5 is accepted
+// only when it has the same layout; on the physical SM809 Pro it returns a
+// firmware string instead. A report that does not pass ParseStatus is never
+// used as evidence or displayed as a real reading.
 type Status struct {
 	Valid bool `json:"valid"`
 
@@ -94,7 +95,7 @@ func SupportedPollingRates(maxRateCode int) []int {
 	}
 }
 
-// ParseStatus decodes report 4 or the feature-report-5 status poll. raw
+// ParseStatus decodes report 4 or a feature-report-5 status fallback. raw
 // includes the report ID at index 0. A report is accepted only when every
 // field the protocol relies on is in range and the sensor is one from the
 // vendor table; this is what lets the compatibility gate distinguish the
@@ -131,8 +132,8 @@ func ParseStatus(raw []byte) (Status, error) {
 	if charge > 2 {
 		return st, fmt.Errorf("status charge state %d is outside 0..2", charge)
 	}
-	if light < 0 || light > 10 {
-		return st, fmt.Errorf("status lighting mode %d is outside 0..10", light)
+	if !ValidLightingMode(light) {
+		return st, fmt.Errorf("status lighting mode %d is not one of the firmware modes 0..7 or 15", light)
 	}
 	si, known := Sensors[sensor]
 	if !known {
@@ -167,38 +168,36 @@ func PlausibleStatus(raw []byte) bool {
 	return err == nil
 }
 
-// LightingModes are the eleven SM809 modes. The index is the firmware mode
-// value sent by command 6.
-var LightingModes = []string{
-	"Off",
-	"Twinkling stars",
-	"Colorful streaming",
-	"Seven-color stretch",
-	"Seven-color flashing",
-	"Colorful breathing",
-	"Explosion flash",
-	"Colorful coverage",
-	"Red",
-	"Green",
-	"Blue",
-}
+// LightingModeAlwaysOn is the Windows application's "always on" mode. Its RGB
+// colour is the colour carried by command 6. Modes 0..7 are effects.
+const LightingModeAlwaysOn = 15
 
-// LightingModeInfo describes one mode for the UI. The SM809 scheme has no
-// mode-specific brightness, speed or RGB parameters, so only the mode itself
-// is exposed.
+// LightingModeInfo describes one mode for the UI.
 type LightingModeInfo struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
 	On   bool   `json:"on"`
 }
 
+// LightingModes is the captured firmware mode catalog. The web-driver
+// reference listed modes 8/9/10 as red/green/blue; the Windows application
+// instead uses mode 15 for any fixed colour, which is verified by the status
+// report and the configuration read-back.
+var LightingModes = []LightingModeInfo{
+	{ID: 0, Name: "Off"},
+	{ID: 1, Name: "Twinkling stars", On: true},
+	{ID: 2, Name: "Colorful streaming", On: true},
+	{ID: 3, Name: "Seven-color stretch", On: true},
+	{ID: 4, Name: "Seven-color flashing", On: true},
+	{ID: 5, Name: "Colorful breathing", On: true},
+	{ID: 6, Name: "Explosion flash", On: true},
+	{ID: 7, Name: "Colorful coverage", On: true},
+	{ID: LightingModeAlwaysOn, Name: "Always on", On: true},
+}
+
 // LightingModeList returns the mode catalog.
 func LightingModeList() []LightingModeInfo {
-	out := make([]LightingModeInfo, 0, len(LightingModes))
-	for i, name := range LightingModes {
-		out = append(out, LightingModeInfo{ID: i, Name: name, On: i != 0})
-	}
-	return out
+	return append([]LightingModeInfo(nil), LightingModes...)
 }
 
 // ChargeLabel converts the status charge value into a stable UI label.

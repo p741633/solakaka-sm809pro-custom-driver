@@ -47,7 +47,7 @@ func (f *fakeBackend) Verify(ctx context.Context, d RawDevice) Verification {
 	return Verification{
 		Compatibility: Compatibility{
 			State: state, Detail: "fake verification", CheckedAt: time.Now().UTC(),
-			IAPAvailable: f.iapAvail, CommandNode: "cmd", StatusNode: "status",
+			IAPAvailable: f.iapAvail, ProtocolSupported: true, CommandNode: "cmd", StatusNode: "status",
 		},
 		Status: &st,
 	}
@@ -321,5 +321,28 @@ func TestModeSwitchReselectsTheNewSingleConnection(t *testing.T) {
 	}
 	if f.verifyCalls != 2 || f.applyCalls != 0 {
 		t.Fatalf("calls after switch: verify=%d apply=%d", f.verifyCalls, f.applyCalls)
+	}
+}
+
+func TestProtocolVariantGateKeepsReference026xReadOnly(t *testing.T) {
+	ref, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x026E)
+	if !ok || ref.ProtocolSupported() {
+		t.Fatalf("reference 026e identity = %+v, supported=%v", ref, ref.ProtocolSupported())
+	}
+	phys, ok := sm809pro.LookupIdentity(sm809pro.VendorID, 0x809E)
+	if !ok || !phys.ProtocolSupported() {
+		t.Fatalf("physical 809e identity = %+v, supported=%v", phys, phys.ProtocolSupported())
+	}
+	st := sm809pro.Status{Valid: true, Link: true}
+	gate, detail := writeGate(Compatibility{
+		State: "verified", ProtocolSupported: false,
+		ProtocolDetail: "reference 16-button layout is not implemented",
+	}, st, true, false)
+	if gate != "protocol-unsupported" || detail == "" {
+		t.Fatalf("reference gate = %q (%q)", gate, detail)
+	}
+	gate, _ = writeGate(Compatibility{State: "verified", ProtocolSupported: true}, st, true, false)
+	if gate != "ready" {
+		t.Fatalf("supported gate = %q", gate)
 	}
 }

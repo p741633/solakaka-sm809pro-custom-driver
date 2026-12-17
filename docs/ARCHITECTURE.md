@@ -54,8 +54,8 @@ layer that decides whether a device is selected, verified and writable.
 5. acquires the single-instance lock;
 6. opens the profile store and journal;
 7. constructs the device manager and performs an initial **read-only** scan
-   (an initial verification may read feature report 5; it never sends report
-   6);
+   (verification reads the live report descriptors and the pushed input
+   report 4; it never sends report 6);
 8. handles `--probe-status` or the read-only `--diagnostics` JSON report;
 9. starts the loopback server and the periodic scan loop;
 10. opens the native window, or waits for Ctrl-C with `--serve`.
@@ -94,24 +94,29 @@ The gate has two layers.
 - parse HID short/long items, Push/Pop, collection usage-page stack;
 - sum Input/Output/Feature bits per report ID;
 - mark reports inside a collection on usage page `0x000A`;
-- require vendor input 4 (≥10 data bytes), vendor feature 5 (≥10), vendor
-  feature 6 (≥31).
+- require vendor input 4 (≥10 data bytes) and vendor feature 6 (≥31);
+  feature 5 is optional because it is not a status record on the captured
+  firmware.
 
 **Live layer** (`internal/device/backend.go`):
 
 - identity and HID bus must match the PID's mode;
 - open the command node read-write and read its **live** report descriptor;
-- open the status node and read its live report descriptor;
-- read feature report 5 with `HIDIOCGFEATURE` only;
+- open the input node, verify its live report descriptor and wait for the
+  pushed input report 4 (seven-second bound);
+- try feature report 5 only as a validated fallback; on the physical SM809
+  Pro it returns a firmware string and is rejected;
 - parse a plausible status (link 0/1, DPI 0..7, known polling code, battery
-  0..100, charge 0..2, lighting 0..10, known sensor);
+  0..100, charge 0..2, lighting 0..7 or 15, known sensor);
 - record a detailed `Compatibility` with checks, node paths and descriptor
   evidence.
 
 `WriteGate` is computed from the cached compatibility and latest filtered
 status:
 
-- `ready` only if verified and link is true;
+- `protocol-unsupported` when the verified device belongs to the reference
+  04f3:026x group, whose web-driver packet layout is not implemented;
+- `ready` only if verified, the packet layout is implemented and link is true;
 - `device-offline` if link is false;
 - `status-pending` if no valid status is available;
 - `permission-denied`, `incompatible`, `verification-failed`, or
@@ -131,7 +136,8 @@ detached.
 | Report descriptor | `HIDIOCGRDESCSIZE`, `HIDIOCGRDESC` |
 | Feature send | `HIDIOCSFEATURE(length)` |
 | Feature read | `HIDIOCGFEATURE(length)` |
-| Input read | `HIDIOCGINPUT(length)` (implemented, not used for routine status) |
+| Input read | `HIDIOCGINPUT(length)` (implemented but returns `EPIPE` on the SM809 Pro) |
+| Input stream | non-blocking `read()` on the vendor-interface node |
 
 The feature buffer always includes the report ID at byte 0. The command channel
 uses report ID 6, 31 data bytes. IAP uses report ID `0xBF`, 135 data bytes.
@@ -156,9 +162,12 @@ transport is used; the old application's USBFS helper was removed.
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
 
-The packet encoder tests use the reference fixtures in
-`internal/sm809pro/testdata/ref.json` and compare bytes exactly, including the
-32-byte macro encoder buffers that the transport truncates to 31 payload bytes.
+The capture regression tests use
+`internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file)
+and compare the production encoders byte for byte, including the 32-byte macro
+encoder buffers that the transport truncates to 31 payload bytes. The old
+`testdata/ref.json` reference fixtures are retained only for the macro and
+LOD encoders that the Windows captures do not exercise.
 
 ## Device manager
 
@@ -235,8 +244,9 @@ the current operational sequence rather than rolling it back.
 
 `internal/store/journal.go` records per device/group signatures with source
 (`firmware-acknowledged`, `read-from-mouse`, `mock-transfer-simulated`). It is
-app-side evidence only. The Device page compares the active profile with this
-record but labels it as not a live read.
+app-side evidence only. The state API and diagnostics expose the comparison;
+it is not a live read. The production Device page does not show the raw
+journal table.
 
 ## Read-only memory flow
 
@@ -245,7 +255,7 @@ record but labels it as not a live read.
 1. requires a selected, verified, wired device with IAP report `0xBF`;
 2. opens the IAP node, verifies its live descriptor, and sends only zero-write
    length/zero-command read requests;
-3. reads the config (0x81 bytes) and each used macro slot twice, comparing the
+3. reads the config (0x87 bytes) and each used macro slot twice, comparing the
    passes;
 4. optionally checks the known optional zones-patch signature at `0x41C00`;
 5. decodes the result into a `ProfileConfig`;
@@ -269,14 +279,15 @@ features:
 
 - Keys page mouse photograph (`web/assets/sm809pro.png`, a transparent
   derivative of the supplied `web/assets/sm809pro.jpg`) with physical marker
-  positions for buttons 1..16;
+  positions for buttons 1..18;
 - editing panels for fixed actions, keyboard combinations, rapid fire and
   macros;
 - macro manager/editor;
 - DPI controls bound to the server-reported sensor limits;
-- a Device page with connection status, battery, compatibility checks, HID
-  report descriptors, USB topology, mode matrix, read-only memory action,
-  full-profile write action, app-side sync and feature/verification matrix;
+- a Device page for normal users with connection status, battery, read-only
+  settings read and full-profile write actions. Protocol diagnostics and the
+  capability matrix are available through `--diagnostics`, not the production
+  GUI;
 - explicit rendering of unavailable/demo states.
 
 The photo markers are presentation data only. The protocol numbering and

@@ -27,9 +27,9 @@ setting `MODE="0666"` on the matching nodes for these identities:
 
 | Mode | VID:PID |
 |---|---|
-| Wired USB | `04f3:809e` and reference `04f3:026e` |
-| 2.4 GHz dongle | `04f3:809f` and reference `04f3:026f` |
-| Bluetooth | `04f3:809d` and reference `04f3:026d` |
+| Wired USB | `04f3:809e` (verified); reference `04f3:026e` detected for diagnostics only |
+| 2.4 GHz dongle | `04f3:809f`; reference `04f3:026f` detected for diagnostics only |
+| Bluetooth | `04f3:809d`; reference `04f3:026d` detected for diagnostics only |
 
 Unplug and reconnect the mouse after installing or changing the rule. For
 Bluetooth, disconnect and reconnect the pairing.
@@ -128,7 +128,7 @@ The launcher is a convenience; it does not install the udev rule.
 ./solakaka-sm809pro --mock           # explicit demo; no hardware access
 ./solakaka-sm809pro --serve          # loopback UI without native window
 ./solakaka-sm809pro --diagnostics    # read-only JSON diagnostic report
-./solakaka-sm809pro --probe-status   # one read-only feature-report 5 poll
+./solakaka-sm809pro --probe-status   # one read-only status read (input report 4)
 ./solakaka-sm809pro --version
 ./solakaka-sm809pro --help
 ```

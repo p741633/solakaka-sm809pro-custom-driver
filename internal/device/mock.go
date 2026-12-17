@@ -67,7 +67,7 @@ func (m *MockBackend) Verify(ctx context.Context, d RawDevice) Verification {
 func mockStatus() sm809pro.Status {
 	return sm809pro.Status{
 		Valid: true, ReportID: 5, Link: true,
-		DPILevel: 1, PollingCode: 1, PollingHz: 1000,
+		DPILevel: 1, PollingCode: 2, PollingHz: 500,
 		BatteryValid: false, Battery: 0, Charge: sm809pro.ChargeUnknown,
 		LightingMode: 2, MaxPollingCode: 1, MaxPollingHz: 1000,
 		Sensor: 0x11, SensorName: "PAW3311", SensorKnown: true,

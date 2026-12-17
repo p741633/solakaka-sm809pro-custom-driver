@@ -5,26 +5,34 @@ import (
 	"fmt"
 )
 
-// Settings flash layout from the reference project. The IAP read channel is
-// available only over wired USB.
+// Settings flash layout verified by reading the physical SM809 Pro through the
+// wired-only IAP channel. The Windows application stores 18 buttons, and the
+// lighting command's RGB colour is present in the config. The reference
+// web-driver layout (16 buttons, 0x81-byte config, no lighting colour) does not
+// match this firmware; see docs/USB_PROTOCOL.md.
 const (
 	ConfigAddr    = 0x7C000
-	ConfigLen     = 0x81
+	ConfigLen     = 0x87
 	cfgKeys       = 0x05
-	cfgDPICur     = 0x38
-	cfgDPIMask    = 0x39
-	cfgDPIX       = 0x3A
-	cfgColors     = 0x5A
-	cfgPoll       = 0x72
-	cfgLOD        = 0x73
-	cfgSensor     = 0x74
-	cfgSleep      = 0x77
-	cfgDebounce   = 0x78
-	cfgSensorType = 0x7A
-	cfgZones      = 0x7B
-	cfgLight      = 0x7C
-	cfgWake       = 0x7F
-	cfgLightOff   = 0x80
+	cfgDPICur     = 0x3B
+	cfgDPIMask    = 0x3C
+	cfgDPIX       = 0x3D
+	cfgDPIY       = 0x4D
+	cfgColors     = 0x5D
+	cfgPoll       = 0x75
+	cfgLOD        = 0x76
+	cfgSensor     = 0x77
+	cfgSleep      = 0x7A
+	cfgDebounce   = 0x7B
+	cfgReserved   = 0x7C
+	cfgSensorType = 0x7D
+	cfgZones      = 0x7E
+	cfgLightRGB   = 0x7F
+	cfgLight      = 0x82
+	cfgLightBriSp = 0x83
+	cfgLightDir   = 0x84
+	cfgWake       = 0x85
+	cfgLightOff   = 0x86
 
 	MacroSlotLen = 0x200
 )
@@ -150,7 +158,7 @@ type DecodedMouse struct {
 func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	c := mem.Config
 	if len(c) < ConfigLen {
-		return DecodedMouse{}, errors.New("mouse config sector is shorter than 0x81 bytes")
+		return DecodedMouse{}, errors.New("mouse config sector is shorter than 0x87 bytes")
 	}
 	blank := true
 	for _, b := range c[cfgKeys:ConfigLen] {
@@ -185,6 +193,9 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 		if code[0] != 144 {
 			continue
 		}
+		if i+1 > 16 {
+			return DecodedMouse{}, fmt.Errorf("button %d: hardware macro slots are not verified for buttons 17 and 18", i+1)
+		}
 		raw, ok := mem.Macros[i+1]
 		if !ok {
 			return DecodedMouse{}, fmt.Errorf("button %d uses a macro but its macro slot was not read", i+1)
@@ -214,20 +225,10 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 		pc.Buttons[i] = Button{Kind: KindMacro, Code: code, MacroID: m.ID}
 	}
 
-	// DPI table.
+	// DPI table. The mask is authoritative for which stages are enabled; the
+	// Windows application stores 0x0000 in disabled slots and 0x0000 is also
+	// the code for the lowest DPI (one sensor step) in an enabled slot.
 	mask := c[cfgDPIMask]
-	for i := 0; i < DPIStorageSlots; i++ {
-		lo, hi := int(c[cfgDPIX+2*i]), int(c[cfgDPIX+2*i+1])
-		if lo == 0xFF && hi == 0xFF {
-			pc.Performance.DPI.Stages[i] = si.Default[minInt(i, len(si.Default)-1)]
-			continue
-		}
-		v := (hi<<8 | lo + 1) * si.Step
-		if v > si.MaxDPI {
-			v = si.MaxDPI
-		}
-		pc.Performance.DPI.Stages[i] = v
-	}
 	pc.Performance.DPI.StageCount = 0
 	for i := 0; i < DPIStorageSlots; i++ {
 		if mask&(1<<i) != 0 {
@@ -239,6 +240,26 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	}
 	if pc.Performance.DPI.StageCount > MaxDPILevels {
 		pc.Performance.DPI.StageCount = MaxDPILevels
+	}
+	for i := 0; i < DPIStorageSlots; i++ {
+		if i >= pc.Performance.DPI.StageCount {
+			pc.Performance.DPI.Stages[i] = si.Default[minInt(i, len(si.Default)-1)]
+			continue
+		}
+		lo, hi := int(c[cfgDPIX+2*i]), int(c[cfgDPIX+2*i+1])
+		if lo == 0xFF && hi == 0xFF {
+			// Reference web-driver sentinel; keep the default.
+			pc.Performance.DPI.Stages[i] = si.Default[minInt(i, len(si.Default)-1)]
+			continue
+		}
+		v := ((int(hi)<<8 | int(lo)) + 1) * si.Step
+		if v < si.MinDPI {
+			v = si.MinDPI
+		}
+		if v > si.MaxDPI {
+			v = si.MaxDPI
+		}
+		pc.Performance.DPI.Stages[i] = v
 	}
 	pc.Performance.DPI.ActiveStage = int(c[cfgDPICur]) + 1
 	if pc.Performance.DPI.ActiveStage < 1 || pc.Performance.DPI.ActiveStage > pc.Performance.DPI.StageCount {
@@ -252,8 +273,6 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	// Performance.
 	if hz, ok := PollingCodeToHz(int(c[cfgPoll])); ok {
 		pc.Performance.PollingRateHz = hz
-	} else {
-		pc.Performance.PollingRateHz = 1000
 	}
 	if c[cfgLOD] == 1 || c[cfgLOD] == 2 {
 		pc.Performance.LOD = int(c[cfgLOD])
@@ -266,9 +285,12 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	}
 	pc.Performance.MoveWakeup = c[cfgWake] == 1
 	pc.Performance.MoveLightOff = c[cfgLightOff] == 1
-	if c[cfgLight] <= 10 {
+	if ValidLightingMode(int(c[cfgLight])) {
 		pc.Lighting.Mode = int(c[cfgLight])
 	}
+	pc.Lighting.Color = fmt.Sprintf("#%02x%02x%02x", c[cfgLightRGB], c[cfgLightRGB+1], c[cfgLightRGB+2])
+	pc.Lighting.BrightnessSpeed = int(c[cfgLightBriSp])
+	pc.Lighting.Direction = int(c[cfgLightDir])
 	out.Config = pc
 	return out, nil
 }
@@ -278,12 +300,12 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 // packet order. A short config sector returns an error.
 func MacroButtonsInConfig(cfg []byte) ([]int, error) {
 	if len(cfg) < ConfigLen {
-		return nil, errors.New("mouse config sector is shorter than 0x81 bytes")
+		return nil, errors.New("mouse config sector is shorter than 0x87 bytes")
 	}
 	var out []int
 	for k, idx := range dualPacketOrder {
 		o := cfgKeys + 3*k
-		if cfg[o] == 144 {
+		if idx+1 <= 16 && cfg[o] == 144 {
 			out = append(out, idx+1)
 		}
 	}

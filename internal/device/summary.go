@@ -9,7 +9,7 @@ import (
 	"solakaka-sm809pro/internal/sm809pro"
 )
 
-const identityNote = "The reference project documents 04f3:026e (wired), 04f3:026f (2.4 GHz) and 04f3:026d (Bluetooth). The physical SM809 Pro used for this project reports 04f3:809e, 04f3:809f and 04f3:809d. Both PID groups are accepted only after the HID report descriptor and a read-only feature-report probe match; matching VID/PID alone never unlocks configuration writes."
+const identityNote = "The captured Windows-application protocol implemented by this build is the 18-button layout verified on the wired 04f3:809e. The 04f3:809f (2.4 GHz) and 04f3:809d (Bluetooth) suffixes share the 809x group but were not available for capture or hardware testing. The reference 04f3:026e/f/d group used a different web-driver layout (16 buttons, mode-only lighting) and is detected for diagnostics only; its write gate stays closed."
 
 func vendorName(vid uint16) string {
 	if vid == sm809pro.VendorID {

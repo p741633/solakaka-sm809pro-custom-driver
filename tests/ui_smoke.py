@@ -209,8 +209,10 @@ def main() -> int:
         # Keys page: local photo, every physical marker, selectable slot.
         driver.click('[data-tab="keys"]')
         driver.wait("return !!document.querySelector('.mouse-photo') && document.querySelector('.mouse-photo').complete && document.querySelector('.mouse-photo').naturalWidth === 1024")
-        if driver.execute("return document.querySelectorAll('.mouse-hotspot').length;") != 16:
-            raise AssertionError("Keys page does not render 16 hotspots")
+        if driver.execute("return document.querySelectorAll('.mouse-hotspot').length;") != 18:
+            raise AssertionError("Keys page does not render 18 hotspots")
+        if driver.execute("return document.querySelectorAll('.button-tile').length;") != 18:
+            raise AssertionError("Keys page does not render 18 button tiles")
         driver.click('[data-slot="0"]')
         driver.wait("return document.querySelector('#mouseSelection').innerText.indexOf('Button 1') >= 0")
         driver.click('[data-group="macro"]')
@@ -237,16 +239,14 @@ def main() -> int:
         driver.click('#pbApply')
         driver.wait("return document.querySelector('#toast').innerText.indexOf('Demo:') >= 0", timeout=20)
 
-        # Device page and mode/identity evidence.
+        # Device page: normal users see connection status and actions, not
+        # protocol diagnostics or reverse-engineering notes.
         driver.click('[data-tab="device"]')
-        driver.wait("return document.querySelector('#view').innerText.indexOf('supported identity') >= 0")
-        if "unsupported identity" in driver.text("#view"):
-            raise AssertionError("supported mock wire identity was labelled unsupported")
-
-        # Read-only status modal.
-        driver.click('#devReadStatus')
-        driver.wait("return !!document.querySelector('#modalBox') && document.querySelector('#modalBox').innerText.indexOf('Read-only status poll') >= 0")
-        driver.click('#modalBox [data-r="close"]')
+        driver.wait("return document.querySelector('#view').innerText.indexOf('Connection status') >= 0")
+        device_text = driver.text("#view")
+        for forbidden in ("feature report", "report descriptor", "compatibility gate", "PID group", "IAP"):
+            if forbidden.lower() in device_text.lower():
+                raise AssertionError(f"Device page exposes protocol diagnostics: {forbidden!r}")
 
         # Responsive check: no document-level horizontal overflow at 820 px.
         driver.call("POST", f"/session/{driver.session_id}/window/rect", {"width": 820, "height": 720})

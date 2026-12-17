@@ -31,12 +31,17 @@ type ActionGroup struct {
 
 const evidenceReference = "reverse-engineered vendor protocol"
 
+const evidenceCapturedDefault = "inferred from the captured SM809 Pro default assignment for buttons 17/18"
+
 // ActionGroups returns the reference web driver's button-action catalog plus
 // the browser controls documented by the protocol. The keyboard group has one
 // builder entry; the macro group is populated from the active profile.
 func ActionGroups() []ActionGroup {
 	fixed := func(id, label string, code [3]int) Action {
 		return Action{ID: id, Label: label, Code: code, Kind: ActionKindFixed, Evidence: evidenceReference}
+	}
+	captured := func(id, label string, code [3]int) Action {
+		return Action{ID: id, Label: label, Code: code, Kind: ActionKindFixed, Evidence: evidenceCapturedDefault}
 	}
 	return []ActionGroup{
 		{
@@ -47,6 +52,8 @@ func ActionGroups() []ActionGroup {
 				fixed("middle", "Middle click", [3]int{16, 4, 0}),
 				fixed("forward", "Forward", [3]int{16, 16, 0}),
 				fixed("back", "Back", [3]int{16, 8, 0}),
+				captured("wheel-up", "Wheel up", [3]int{16, 32, 0}),
+				captured("wheel-down", "Wheel down", [3]int{16, 64, 0}),
 			},
 		},
 		{
@@ -144,10 +151,11 @@ type PhysicalButton struct {
 	Label    string `json:"label"`
 	Locked   bool   `json:"locked"`
 	LockedTo string `json:"lockedTo,omitempty"`
+	Note     string `json:"note,omitempty"`
 }
 
-// PhysicalButtons returns the 16 physical buttons. The reference numbering is
-// used; 12 and 13 are the primary clicks locked by this application.
+// PhysicalButtons returns the 18 protocol buttons the Windows application
+// exposes. 12 and 13 are the primary clicks locked by this application.
 func PhysicalButtons() []PhysicalButton {
 	out := make([]PhysicalButton, 0, NumButtons)
 	for n := 1; n <= NumButtons; n++ {
@@ -167,6 +175,12 @@ func PhysicalButtons() []PhysicalButton {
 			pb.Label = "DPI +"
 		case 16:
 			pb.Label = "DPI −"
+		case 17:
+			pb.Label = "Wheel up"
+			pb.Note = "Button 17's captured default action is mouse bit 0x20; wheel-up is strongly inferred."
+		case 18:
+			pb.Label = "Wheel down"
+			pb.Note = "Button 18's captured default action is mouse bit 0x40; wheel-down is strongly inferred."
 		}
 		out = append(out, pb)
 	}
@@ -234,12 +248,15 @@ func mouseActionName(bits int) string {
 	if bits == 0 {
 		return "No mouse button"
 	}
-	names := map[int]string{1: "Left click", 2: "Right click", 4: "Middle click", 8: "Back", 16: "Forward"}
+	names := map[int]string{
+		1: "Left click", 2: "Right click", 4: "Middle click", 8: "Back", 16: "Forward",
+		32: "Wheel up", 64: "Wheel down",
+	}
 	if n, ok := names[bits]; ok {
 		return n
 	}
 	var parts []string
-	for _, v := range []int{1, 2, 4, 8, 16} {
+	for _, v := range []int{1, 2, 4, 8, 16, 32, 64} {
 		if bits&v != 0 {
 			parts = append(parts, names[v])
 		}

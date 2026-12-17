@@ -127,7 +127,7 @@ func TestStartupReadOnlyEndpointsDoNotWrite(t *testing.T) {
 	if all.State.Device.WriteGate != "mock" || !all.State.Mock {
 		t.Fatalf("mock device state = %+v", all.State.Device)
 	}
-	if len(all.PhysicalButtons) != 16 {
+	if len(all.PhysicalButtons) != 18 {
 		t.Fatalf("physical buttons = %d", len(all.PhysicalButtons))
 	}
 }
@@ -386,7 +386,7 @@ func (s *stubBackend) Verify(ctx context.Context, d device.RawDevice) device.Ver
 	defer s.mu.Unlock()
 	st := s.status
 	return device.Verification{
-		Compatibility: device.Compatibility{State: s.state, Detail: "stub verification", CheckedAt: time.Now().UTC()},
+		Compatibility: device.Compatibility{State: s.state, Detail: "stub verification", ProtocolSupported: true, CheckedAt: time.Now().UTC()},
 		Status:        &st,
 	}
 }

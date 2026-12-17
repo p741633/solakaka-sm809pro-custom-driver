@@ -370,6 +370,9 @@ func (m *Manager) ReadMemory(ctx context.Context) (*sm809pro.MouseMemory, error)
 	if !compat.IAPAvailable {
 		return nil, errors.New("the read-only IAP feature report 0xBF is not available on this device")
 	}
+	if !compat.ProtocolSupported {
+		return nil, errors.New("the settings-memory layout for this identity is not implemented in this build; use a wired 04f3:809x device")
+	}
 	if hasStatus && status.Valid && !status.Link {
 		return nil, errors.New("the mouse reports itself offline; reconnect it before reading")
 	}
@@ -438,7 +441,7 @@ func (m *Manager) View() View {
 		v.WriteGate, v.WriteGateDetail = writeGate(v.Compatibility, valueOrZero(v.Status), v.Status != nil, m.backend.IsMock())
 		if v.Selected != nil {
 			id, ok := sm809pro.LookupIdentity(v.Selected.VID, v.Selected.PID)
-			v.ReadbackSupported = ok && id.Mode.SupportsMemoryRead() && v.Compatibility.IAPAvailable
+			v.ReadbackSupported = ok && id.Mode.SupportsMemoryRead() && v.Compatibility.IAPAvailable && v.Compatibility.ProtocolSupported
 			v.Selected.Access = v.Access
 		}
 	} else {
@@ -470,6 +473,9 @@ func writeGate(compat Compatibility, status sm809pro.Status, hasStatus bool, moc
 	}
 	switch compat.State {
 	case "verified":
+		if !compat.ProtocolSupported {
+			return "protocol-unsupported", compat.ProtocolDetail
+		}
 		if !hasStatus || !status.Valid {
 			return "status-pending", "a valid status report is required before configuration can be written"
 		}

@@ -41,7 +41,7 @@ func TestEmbeddedSM809ProImageIsLocal(t *testing.T) {
 	if !strings.Contains(keyText, "const SM809PRO_PHOTO = 'assets/sm809pro.png'") {
 		t.Error("keys.js does not reference the embedded SM809 Pro photo")
 	}
-	for number := 1; number <= 16; number++ {
+	for number := 1; number <= 18; number++ {
 		if !strings.Contains(keyText, "\n  "+strconv.Itoa(number)+": { x:") {
 			t.Errorf("SM809PRO_BUTTONS has no coordinates for physical button %d", number)
 		}
@@ -60,6 +60,23 @@ func TestEmbeddedSM809ProImageIsLocal(t *testing.T) {
 	for _, forbidden := range []string{"images-na.ssl-images-amazon.com", "61uTXVPziJL", "susercontent.com", "sm809-mouse.jpg", "sm809-mouse-dark.jpg", "SM809_MOUSE_PHOTO"} {
 		if strings.Contains(all, forbidden) {
 			t.Errorf("embedded UI still references a remote or superseded mouse image (%q)", forbidden)
+		}
+	}
+}
+
+// The production UI must not present protocol diagnostics or reverse-engineering
+// notes. Those remain available through --diagnostics and the application log.
+func TestEmbeddedUIHasNoProtocolDiagnostics(t *testing.T) {
+	all := string(mustFile(t, "app.js")) + string(mustFile(t, "keys.js")) +
+		string(mustFile(t, "index.html")) + string(mustFile(t, "style.css"))
+	for _, forbidden := range []string{
+		"feature report 5", "feature report 6", "report descriptor",
+		"compatibility gate", "GET_FEATURE", "0xBF", "IAP",
+		"Protocol fixtures", "reverse-engineer", "reference protocol",
+		"No physical SM809 Pro was attached", "PID group",
+	} {
+		if strings.Contains(all, forbidden) {
+			t.Errorf("embedded production UI exposes protocol diagnostics (%q)", forbidden)
 		}
 	}
 }

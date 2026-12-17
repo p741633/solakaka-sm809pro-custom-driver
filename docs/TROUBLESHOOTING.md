@@ -4,8 +4,10 @@
 
 The application deliberately lists only the supported SM809 Pro identities:
 
-- `04f3:809e`, `04f3:809f`, `04f3:809d` (reported physical group);
-- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group).
+- `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; only
+  wired 809e is hardware-verified);
+- `04f3:026e`, `04f3:026f`, `04f3:026d` (reference group, detected for
+  diagnostics; configuration gate closed for its different packet layout).
 
 Check the physical IDs and hidraw nodes:
 
@@ -63,18 +65,23 @@ covers all six supported identities.
 
 ## Compatibility gate fails
 
-The Device page lists every check. Common causes:
+The detailed compatibility checks are printed by `--diagnostics`; the Device
+page shows the current gate state. Common causes:
 
 - **Incompatible**: no vendor usage-page collection, or the required input 4 /
-  feature 5 / feature 6 sizes are absent. This is a deliberate refusal to write
-  a non-matching HID device.
+  feature 6 sizes are absent. This is a deliberate refusal to write a
+  non-matching HID device.
+- **Unsupported variant**: the reference 04f3:026x group was detected. Its
+  web-driver packet layout differs from the captured Windows layout and is not
+  implemented, so configuration stays closed.
 - **Permission denied**: see above.
-- **Verification failed**: the live feature-report-5 probe did not return a
-  plausible status with a known sensor. Reconnect and click **Verify
-  communication**. A feature-report layout change requires protocol
-  investigation; do not force a write.
-- **Status pending**: no valid status has arrived yet. Wait for a poll or click
-  **Read-only status poll**.
+- **Verification failed**: the live input-report-4 status did not return a
+  plausible record with a known sensor. Reconnect and click **Verify
+  communication**. A report-layout change requires protocol investigation; do
+  not force a write.
+- **Status pending**: no valid status has arrived yet. The mouse pushes one
+  about every five seconds; wait or click **Refresh**. Feature report 5 on the
+  wired device returns a firmware string, not status.
 - **Mouse offline**: the dongle reports link 0. Wake/reconnect the mouse.
 - **Not verified / verification failed**: verify again after reconnecting.
 
@@ -84,8 +91,10 @@ and status probe are the verification evidence.
 ## Bluetooth problems
 
 - Pair/reconnect after installing the udev rule.
-- Status on Bluetooth is read through feature report 5 because input report 4
-  may be silent. If feature report 5 fails, the gate stays closed.
+- Bluetooth status and writes share the same code path as wired, but no
+  Bluetooth capture or hardware test was available. The status reader tries
+  feature report 5 as a validated fallback and the pushed input report 4. If
+  neither yields a valid status, the gate stays closed.
 - Settings-memory read is not available over Bluetooth; this is intentional,
   not a bug.
 - Check that the HID bus is Bluetooth (`0005`). The app rejects a Bluetooth PID
@@ -151,7 +160,8 @@ the reference's known behavior, and test physically where possible.
 
 ## Memory read fails
 
-- It requires the wired identity (`04f3:809e` or `04f3:026e`).
+- It requires the wired `04f3:809e` identity. The memory layout of the
+  reference `04f3:026e` group is not implemented.
 - The live compatibility gate must be verified and the IAP feature report
   `0xBF` must be present.
 - The mouse must report online.

@@ -1,6 +1,6 @@
 package app
 
-// Capability is one row of the user-visible feature matrix. Protocol,
+// Capability is one row of the feature matrix. Protocol identification,
 // implementation and physical verification are deliberately separate.
 type Capability struct {
 	Feature            string `json:"feature"`
@@ -13,98 +13,129 @@ type Capability struct {
 }
 
 const (
-	CapProtocolFixtures       = "Protocol and packet fixtures confirmed; not physically verified on this host"
-	CapImplementedNotVerified = "Implemented but not physically verified"
-	CapStronglySuspected      = "Strongly suspected; gated, not physically verified"
-	CapReferenceOnly          = "Reference hardware evidence; not tested on this Linux host"
-	CapReadOnlyWired          = "Read-only operation implemented for wired mode; not physically verified"
-	CapUnsupported            = "Unsupported or intentionally not exposed"
-	CapHostSetting            = "Host-level setting; not mouse firmware"
+	CapVerifiedWired     = "Verified on the physical wired SM809 Pro (04f3:809e)"
+	CapVerifiedStored    = "Verified on hardware: state stored and read back; physical effect not observed"
+	CapPartiallyVerified = "Partially verified on the physical wired SM809 Pro"
+	CapUnverifiedPath    = "No capture or hardware test for this connection path"
+	CapReferenceOnly     = "Reference-project evidence only; not present in the supplied Windows captures"
+	CapNotImplemented    = "Detected for diagnostics; configuration is not implemented"
+	CapUnsupported       = "Unsupported or intentionally not exposed"
+	CapHostSetting       = "Host-level setting; not mouse firmware"
 )
 
-// Capabilities is the honest feature matrix for this build. No SM809 Pro
-// hardware was attached to the environment where this build and its tests were
-// produced; successful protocol fixtures and mock tests are not physical
-// verification.
+// Capabilities is the feature matrix for this build. The wired 04f3:809e path
+// was verified in this environment against the supplied USBPcap captures and
+// the physical mouse. Other connection paths and the reference 04f3:026x group
+// are explicitly marked as unverified or not implemented.
 func Capabilities() []Capability {
 	return []Capability{
 		{
-			Feature: "Reference PID-group protocol (04f3:026e/f/d)", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapReferenceOnly,
-			Note:   "The reference project and its packet fixtures establish the packet encoders on the 0x026x PID group. This Linux implementation ports those encoders and status layout, but this build has not exercised a physical 0x026x mouse.",
+			Feature: "Wired 04f3:809e protocol (Windows-application captures)", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "67 USBPcap files containing 92 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
 		},
 		{
-			Feature: "Reported physical PID group (04f3:809e/f/d)", GUI: true,
+			Feature: "2.4 GHz 04f3:809f", GUI: true,
 			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
-			Status: CapStronglySuspected,
-			Note:   "These are the PIDs reported by the physical SM809 Pro for this project. The suffix mapping and vendor identity are consistent, but the reference repository does not document them. The application accepts them only when the report descriptor and a live read-only feature-report 5 probe match; matching VID:PID alone does not unlock writes.",
+			Status: CapUnverifiedPath,
+			Note:   "The same 809x group and HID report layout are assumed, but no dongle capture or hardware was available. Writes still require the live input-report-4 status gate. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
+		},
+		{
+			Feature: "Bluetooth 04f3:809d", GUI: true,
+			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
+			Status: CapUnverifiedPath,
+			Note:   "No Bluetooth capture or hardware was available. The wired-only IAP memory channel is refused. The input-report-4 status path is assumed; feature report 5 is retained only as a validated fallback.",
+		},
+		{
+			Feature: "Reference 04f3:026e/f/d group", GUI: true,
+			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
+			Status: CapNotImplemented,
+			Note:   "The reference web-driver layout (16 buttons, mode-only lighting, different padding, 0x81-byte config) differs from the captured Windows application. This group is detected for read-only diagnostics, but the write gate stays closed and its settings memory is not read with the 809x layout.",
 		},
 		{
 			Feature: "HID compatibility gate", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Requires a supported identity, matching HID bus, vendor usage page 0x000A, input report 4, feature reports 5 and 6 with protocol sizes, a live command descriptor, and a plausible read-only feature-report 5 response. The command node is re-verified on the same open handle before every write.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "Requires a supported identity and bus, vendor collections, input report 4, command feature report 6, a live command descriptor and a live parsed input-report-4 status. Feature report 5 is optional: on the physical SM809 Pro it returns a firmware string, not a status record. Every write re-verifies the live descriptor and status.",
 		},
 		{
-			Feature: "Button mapping (16 buttons)", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Ports the two key packets and the vendor packet order. The physical 12 (left) and 13 (right) clicks are locked for safety. Known reference fixture encoders are byte-exact; no physical button effect was tested here.",
+			Feature: "Button mapping (18 buttons)", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "Both 9-action packets match all 17 button-assignment captures byte for byte. Buttons 17 and 18 are real assignments, not padding. A hardware round-trip changed button 1 and restored it with flash read-back. The app keeps the primary left and right clicks locked as a safety choice; the Windows application permits reassigning the right button.",
 		},
 		{
 			Feature: "Hardware macros", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Supports keyboard/mouse key down/up events and delays, the 15-packet/375-byte macro limit and execute/repeat modes. Cursor movement is intentionally rejected: the reference project confirmed the stock firmware loses it.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapPartiallyVerified,
+			Note:   "No macro operation appears in the supplied Windows captures; commands 16/17 and the slot map come from the reference project. A keyboard macro was uploaded, read back from flash and erased on the physical mouse. Complex event types, repeat modes and the button-16 slot mapping were not individually exercised. Macro slots for buttons 17 and 18 are not verified and are not offered. Cursor movement is rejected because the stock firmware loses it.",
 		},
 		{
 			Feature: "DPI stages and sensor limits", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Uses the sensor type from the read-only status report and the vendor sensor table for step, limits and defaults. The device's actual sensor, not a hard-coded PAW3311 assumption, gates the DPI values. No physical write was exercised here.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "The Windows capture accepts 100 DPI on the PAW3311; the encoder can represent it as code 0. A hardware round-trip changed a stage and read the X and Y tables back. Other sensors keep conservative reference minimums.",
 		},
 		{
 			Feature: "Polling rate", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Uses the vendor polling code map and the max-rate field from the status report to decide which rates are offered. No physical polling measurement was made.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "The 125/250/500/1000 Hz codes were captured. A hardware round-trip changed the rate and restored it, with live status and flash read-back.",
 		},
 		{
-			Feature: "Lighting modes 0–10", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "The SM809 lighting scheme carries only the mode, not brightness/speed/RGB. The UI exposes only controls the protocol actually sends. The optional patched-firmware lighting-zone commands are not exposed.",
+			Feature: "Lighting modes 0-7 and 15 with colour", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedStored,
+			Note:   "Captures show mode, RGB, an opaque brightness/speed byte (0x42) and an opaque direction byte (0x01). Mode 15 is Always on. A hardware round-trip stored a mode-15 colour and brightness/speed and restored the original. Brightness, speed and direction are preserved but not exposed because no capture varies them. The reference web-driver modes 8/9/10 are migrated to mode 15.",
+		},
+		{
+			Feature: "Power, wake and sensor options", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedStored,
+			Note:   "Sleep time, wake on movement, lighting-off-while-moving, angle snap, motion sync and ripple match the captures byte for byte. A hardware round-trip stored and restored them.",
+		},
+		{
+			Feature: "Lift-off distance (LOD)", GUI: true,
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedStored,
+			Note:   "Command 5 is not present in the supplied Windows captures; the reference web driver documents it. It works on the physical wired mouse and the LOD byte was read back. The vendor Windows application does not expose LOD.",
 		},
 		{
 			Feature: "Battery and connection status", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapImplementedNotVerified,
-			Note:   "Polls read-only feature report 5, validates the layout, applies the reference project's 15-second settle and battery smoothing, and shows only valid readings. It is not tested on this physical mouse here.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "The captured input report 4 decodes connection, DPI level, polling code, battery, charge, lighting mode, maximum polling code and sensor. Feature report 5 returns a firmware string on this firmware and is used only when it parses as a status. The reference settle and battery-smoothing rules are retained.",
 		},
 		{
 			Feature: "Settings memory read (wired only)", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
-			Status: CapReadOnlyWired,
-			Note:   "Sends only zero-write-length, zero-command IAP requests through feature report 0xBF, reads the config and macro sectors twice for consistency, and decodes a local profile. It refuses the dongle and Bluetooth because the dongle would answer the IAP channel itself.",
+			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
+			Status: CapVerifiedWired,
+			Note:   "The actual config sector was read through the read-only IAP channel and decoded with the 18-button 0x87-byte layout. The hardware round-trips use this read-back. Macro-slot reading was exercised for button 1; the optional lighting-zone patch detection was not exercised. The 026x layout is not implemented.",
 		},
 		{
-			Feature: "Factory reset (protocol command 15)", GUI: false,
+			Feature: "Factory reset (command 15)", GUI: false,
 			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
 			Status: CapUnsupported,
-			Note:   "The command is documented by the reference, but the current Linux workflow does not expose it. Local profile reset is a different operation and never touches the mouse.",
+			Note:   "Command 15 is present in two captures, but it is deliberately not exposed. Local profile reset is a different operation and never touches the mouse.",
 		},
 		{
 			Feature: "Firmware flashing / bootloader", GUI: false,
 			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
 			Status: CapUnsupported,
-			Note:   "This application never flashes firmware, never enters the bootloader and never sends an IAP write command. Firmware reads outside the settings region are limited to read-only zone-patch detection.",
+			Note:   "This application never flashes firmware, never enters the bootloader and never sends an IAP write or erase command.",
 		},
 		{
 			Feature: "Lighting zones (stock vs patched firmware)", GUI: false,
 			ProtocolIdentified: true, Implemented: false, HardwareVerified: false,
 			Status: CapUnsupported,
-			Note:   "Stock firmware stores but ignores command 10; the reference's zone split needs an optional firmware patch that this application does not create or flash. The app only reports whether the known patch signature was found in a read-only wired check.",
+			Note:   "Stock firmware stores but ignores command 10; the reference's zone split needs an optional firmware patch that this application does not create or flash.",
+		},
+		{
+			Feature: "Local profiles and profile switching", GUI: true,
+			ProtocolIdentified: false, Implemented: true, HardwareVerified: false,
+			Status: CapHostSetting,
+			Note:   "Profiles are local. The mouse stores one configuration; the captures contain no onboard-profile switching or onboarding command. Selecting a local profile never writes the mouse. Schema-1 profiles are migrated from 16 to 18 buttons and lighting modes 8/9/10 to mode 15.",
 		},
 		{
 			Feature: "KDE/KWin pointer settings", GUI: true,

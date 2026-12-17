@@ -44,7 +44,7 @@ func TestSendCommandAcknowledges(t *testing.T) {
 		// A raw 3-byte command is invalid; construct a real packet.
 	}
 	ft = &fakeTransport{acks: []byte{1}}
-	pkt := EncodeLighting(2, func() byte { return 2 })
+	pkt := EncodeLighting(2, 0x00ffff, 0x42, 0x01, func() byte { return 2 })
 	if err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSendCommandAcknowledges(t *testing.T) {
 
 func TestSendCommandRetriesIdenticalSequenceAndPayload(t *testing.T) {
 	ft := &fakeTransport{acks: []byte{0, 1}}
-	pkt := EncodeLighting(2, func() byte { return 7 })
+	pkt := EncodeLighting(2, 0x00ffff, 0x42, 0x01, func() byte { return 7 })
 	if err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestSendCommandRetriesIdenticalSequenceAndPayload(t *testing.T) {
 
 func TestSendCommandDoesNotReadAckAfterSetFailure(t *testing.T) {
 	ft := &fakeTransport{setErr: errors.New("set failed"), acks: []byte{1, 1, 1}}
-	pkt := EncodeLighting(2, func() byte { return 3 })
+	pkt := EncodeLighting(2, 0x00ffff, 0x42, 0x01, func() byte { return 3 })
 	if err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3); err == nil {
 		t.Fatal("set failure was reported as success via a stale ack")
 	}
@@ -84,7 +84,7 @@ func TestSendCommandDoesNotReadAckAfterSetFailure(t *testing.T) {
 
 func TestSendCommandReturnsNoAckAfterRetries(t *testing.T) {
 	ft := &fakeTransport{}
-	pkt := EncodeLighting(2, func() byte { return 3 })
+	pkt := EncodeLighting(2, 0x00ffff, 0x42, 0x01, func() byte { return 3 })
 	if err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3); !errors.Is(err, ErrNoAck) {
 		t.Fatalf("error = %v, want ErrNoAck", err)
 	}
@@ -97,7 +97,7 @@ func TestSendCommandHonoursCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	ft := &fakeTransport{}
-	pkt := EncodeLighting(2, func() byte { return 3 })
+	pkt := EncodeLighting(2, 0x00ffff, 0x42, 0x01, func() byte { return 3 })
 	if err := SendCommandTimed(ctx, ft, pkt, 5*time.Millisecond, 0, 0, 1); err == nil {
 		t.Fatal("cancelled context did not stop the command")
 	}

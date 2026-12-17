@@ -6,12 +6,12 @@ import (
 )
 
 func TestStatusParseAndPollingOptions(t *testing.T) {
-	raw := []byte{4, 1, 3, 2, 80, 0, 9, 0, 1, 0x11}
+	raw := []byte{4, 1, 3, 2, 80, 0, 15, 0, 1, 0x11}
 	st, err := ParseStatus(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Link || st.DPILevel != 3 || st.PollingHz != 500 || st.Battery != 80 || st.SensorName != "PAW3311" {
+	if !st.Link || st.DPILevel != 3 || st.PollingHz != 500 || st.Battery != 80 || st.LightingMode != 15 || st.SensorName != "PAW3311" {
 		t.Fatalf("parsed status = %+v", st)
 	}
 	if got := SupportedPollingRates(st.MaxPollingCode); len(got) != 4 || got[3] != 1000 {
@@ -25,7 +25,7 @@ func TestBatteryFilterSettlesAndSmooths(t *testing.T) {
 	base := func(b, charge int) Status {
 		return Status{
 			Valid: true, Link: true, DPILevel: 2, PollingCode: 1, PollingHz: 1000,
-			Battery: b, BatteryValid: true, Charge: charge, LightingMode: 9,
+			Battery: b, BatteryValid: true, Charge: charge, LightingMode: 15,
 			MaxPollingCode: 1, MaxPollingHz: 1000, Sensor: 0x11, SensorKnown: true,
 		}
 	}

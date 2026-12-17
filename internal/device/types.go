@@ -95,6 +95,8 @@ type Compatibility struct {
 	InputNode           string    `json:"inputNode,omitempty"`
 	IAPNode             string    `json:"iapNode,omitempty"`
 	IAPAvailable        bool      `json:"iapAvailable"`
+	ProtocolSupported   bool      `json:"protocolSupported"`
+	ProtocolDetail      string    `json:"protocolDetail,omitempty"`
 	CheckedAt           time.Time `json:"checkedAt"`
 }
 
@@ -156,7 +158,7 @@ func ModeCapabilities() []ModeCapability {
 	return []ModeCapability{
 		{Mode: string(sm809pro.ModeWired), Label: sm809pro.ModeWired.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: true},
 		{Mode: string(sm809pro.ModeWireless), Label: sm809pro.ModeWireless.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "Reading the mouse's settings flash uses the IAP report 0xBF. Through the 2.4 GHz dongle the dongle itself would answer, so the app refuses this operation and asks for the wired cable."},
-		{Mode: string(sm809pro.ModeBluetooth), Label: sm809pro.ModeBluetooth.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "The 0xBF IAP channel is available on the wired configuration interface only; Bluetooth uses status feature report 5 and command feature report 6."},
+		{Mode: string(sm809pro.ModeBluetooth), Label: sm809pro.ModeBluetooth.Label(), KeyMapping: true, DPI: true, PollingRate: true, Lighting: true, Macros: true, Battery: true, MemoryRead: false, MemoryReadWhy: "The 0xBF IAP channel is available on the wired configuration interface only; Bluetooth uses the status input report and command feature report 6."},
 	}
 }
 

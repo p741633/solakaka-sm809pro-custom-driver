@@ -49,7 +49,7 @@ directories. It never addresses hardware.
 ./solakaka-sm809pro --mock             # UI Demo mode, no hardware access
 ./solakaka-sm809pro --serve --mock     # local API + browser UI without native window
 ./solakaka-sm809pro --diagnostics      # read-only JSON (also works with --mock)
-./solakaka-sm809pro --probe-status     # one read-only feature-report 5 poll
+./solakaka-sm809pro --probe-status     # one read-only status read (input report 4)
 ./solakaka-sm809pro --debug-webview    # WebKit developer extras
 ```
 
@@ -61,7 +61,10 @@ real hardware evidence.
 
 Protocol knowledge belongs in `internal/sm809pro`. Keep it pure: no GTK, no
 HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
-`GroupSignature` path and tests against a reference fixture if one exists.
+`GroupSignature` path and tests against the Windows capture fixtures in
+`testdata/usbpcap.json`. The separate `testdata/ref.json` fixtures describe the
+web-driver reference and are retained only for macro/LOD commands that the
+Windows captures do not contain.
 
 - The Linux transport lives in `internal/hidraw`; do not put feature-report
   bytes in the manager or UI.
@@ -77,7 +80,10 @@ HTTP, no OS calls. Add an encoder, a deterministic `BuildGroup` case, a
   stay unexposed until the firmware is proven otherwise.
 - The PID groups and the reference/observed evidence are documented in
   [PID_DISCREPANCY.md](PID_DISCREPANCY.md). Do not add an unconditional
-  "compatible" result based only on a VID:PID match.
+  "compatible" result based only on a VID:PID match. The captured 18-button
+  Windows layout and the reference 16-button web-driver layout differ; the
+  protocol-variant gate keeps the 026x reference group read-only diagnostics
+  until a matching implementation is verified.
 
 ## UI work
 
@@ -103,7 +109,8 @@ device I/O.
 ## Physical verification
 
 Do not claim hardware verification from a mock or protocol-fixture test.
-Follow [HARDWARE_VERIFICATION.md](HARDWARE_VERIFICATION.md) and record results
+Follow [HARDWARE_VERIFICATION.md](HARDWARE_VERIFICATION.md) and
+[HARDWARE_TESTING.md](HARDWARE_TESTING.md) and record results
 with the categories requested by the project (Confirmed, Strongly suspected,
 Implemented but not physically verified, Unsupported, Requires additional
 investigation).

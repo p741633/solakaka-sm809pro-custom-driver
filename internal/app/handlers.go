@@ -308,8 +308,9 @@ func method(r *http.Request, want string) error {
 	return nil
 }
 
-// readStatus performs an explicit read-only feature-report 5 poll and returns
-// the raw bytes as evidence. It never opens a write path.
+// readStatus performs an explicit read-only status acquisition (input report
+// 4, with feature report 5 only as a validated fallback) and returns the raw
+// bytes as evidence. It never opens a write path.
 func (s *Server) readStatus(r *http.Request) (any, error) {
 	dev := s.manager.View()
 	if dev.Selected == nil {
@@ -322,7 +323,7 @@ func (s *Server) readStatus(r *http.Request) (any, error) {
 	return map[string]any{
 		"deviceId": dev.Selected.Fingerprint,
 		"mode":     dev.Selected.Mode,
-		"reportId": 5,
+		"reportId": status.ReportID,
 		"length":   len(raw),
 		"rawHex":   hex.EncodeToString(raw),
 		"status":   status,
