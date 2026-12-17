@@ -1586,6 +1586,15 @@ function sensorSettingsHTML() {
   const p = draft && draft.performance ? draft.performance : null;
   if (!p) return '';
   const lodValues = (S && Array.isArray(S.lodValues) && S.lodValues.length) ? S.lodValues : [1, 2];
+  const selected = S && S.state && S.state.device ? S.state.device.selected : null;
+  let lodNote = '';
+  if (selected && selected.mode === 'wired') {
+    lodNote = 'The value shown comes from the active local profile. Use Read settings from mouse on the Device page to load the stored LOD from the mouse; the mouse has no LOD status field.';
+  } else if (selected && selected.mode === 'wireless24') {
+    lodNote = 'The value shown comes from the active local profile. The 2.4 GHz receiver accepts LOD writes, but LOD cannot be read back over the dongle, so this value is not a live reading from the mouse.';
+  } else if (selected && selected.mode === 'bluetooth') {
+    lodNote = 'Bluetooth configuration is not supported. Use wired USB or the 2.4 GHz receiver.';
+  }
   return `<section class="panel">
     <div class="panel-head"><div><h2>Sensor &amp; power</h2><p class="hint">These settings are stored on the mouse.</p></div></div>
     <div class="form-row">
@@ -1594,6 +1603,7 @@ function sensorSettingsHTML() {
       </select></label>
       <label class="field"><span>Sleep after</span><span class="input-row"><input type="number" id="sleepMin" min="1" max="20" value="${Number(p.sleepMinutes) || 20}"><span class="unit">minutes</span></span></label>
     </div>
+    ${lodNote ? `<p class="hint">${esc(lodNote)}</p>` : ''}
     <div class="grid-2" style="margin-top:14px">
       <label class="toggle"><input type="checkbox" id="angleSnap" ${p.angleSnap ? 'checked' : ''}><span class="track"></span><span>Angle snap</span></label>
       <label class="toggle"><input type="checkbox" id="motionSync" ${p.motionSync ? 'checked' : ''}><span class="track"></span><span>Motion sync</span></label>

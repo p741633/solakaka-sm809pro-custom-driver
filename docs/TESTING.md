@@ -12,13 +12,16 @@ go vet ./...
 ### Protocol package — `internal/sm809pro`
 
 - Capture regression tests (`usbpcap_test.go`) generated from every file in
-  `usbpcap/`: 72 captures (67 wired, 5 through the 2.4 GHz receiver), 99
+  `usbpcap/`: 74 captures (69 wired, 5 through the 2.4 GHz receiver), 101
   report-6 SET requests, checksum validation, acknowledgement validation and
   all 159 status reports. The fixture also records each captured device and
   configuration descriptor so the tests can check that the receiver identity is
   `04f3:809f` with the same two-interface layout, and records any other HID
   class/vendor control request on the target. There are none in any capture,
-  which is the evidence that the receiver has no separate initialization.
+  which is the evidence that the receiver has no separate initialization. It
+  also summarizes every interrupt-IN report by endpoint and report ID, so the
+  tests can prove that the wired LOD captures 72/73 contain only interface-0
+  mouse reports and no input-report-4 status.
 - Byte-for-byte encoder comparisons against the captures for reset, DPI X/Y
   (including the 100-DPI minimum), DPI colours, polling, lighting, power,
   sensor options and all 17 button captures (both 18-button packets).
@@ -29,6 +32,16 @@ go vet ./...
   The test also records that the receiver captures do not contain commands 1,
   3, 7, 8, 15, 16 or 17. The LOD test specifically confirms that the checksum
   at report offset 4 is not mistaken for a second payload byte.
+- Byte-for-byte comparisons with wired captures 72/73 for LOD 1 mm and 2 mm,
+  including the same wire layout as the receiver after normalizing the
+  sequence and checksum, plus proof that the wired captures contain no status
+  response or other HID class/vendor request.
+- Every captured acknowledgement is parsed with the same strict 32-byte,
+  report-ID-6, status-byte-1, zero-padding validator used by the sender.
+  Malformed report IDs, lengths and payloads are rejected.
+- LOD encode/decode round-trips and rejection of unconfirmed values. A stored
+  flash LOD outside the captured 1/2 set is rejected instead of defaulting to
+  2 mm.
 - Evidence-boundary tests: wired groups are all verified; the receiver lists
   exactly DPI, polling, LOD and lighting as capture-verified and keeps the other
   shared groups unverified; Bluetooth lists no verified groups.
@@ -36,7 +49,7 @@ go vet ./...
   lighting, power, sensor, button and macro fields.
 - The old reference fixtures are still asserted for the macro encoders that
   the Windows captures do not exercise; the LOD fixture is superseded by
-  captures 70/71.
+  captures 70–73.
 - HID report-descriptor parsing: vendor collection detection, Push/Pop, report
   sizes, protocol gate, malformed/non-vendor/wrong-size descriptors.
 - Status parsing and implausible-report rejection, including mode 15.

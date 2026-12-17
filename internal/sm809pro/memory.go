@@ -274,8 +274,12 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	if hz, ok := PollingCodeToHz(int(c[cfgPoll])); ok {
 		pc.Performance.PollingRateHz = hz
 	}
-	if c[cfgLOD] == 1 || c[cfgLOD] == 2 {
-		pc.Performance.LOD = int(c[cfgLOD])
+	if lod, ok := DecodeLOD(c[cfgLOD]); ok {
+		pc.Performance.LOD = lod
+	} else {
+		return DecodedMouse{}, fmt.Errorf(
+			"stored lift-off distance byte 0x%02x at flash offset 0x%02x has no confirmed command-5 mapping; supported values are %v mm",
+			c[cfgLOD], cfgLOD, SupportedLODValues())
 	}
 	pc.Performance.AngleSnap = c[cfgSensor] == 1
 	pc.Performance.MotionSync = c[cfgSensor+1] == 1

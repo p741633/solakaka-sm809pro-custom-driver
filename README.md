@@ -8,8 +8,8 @@ as `solakaka-sm809pro` and uses:
 - embedded HTML/CSS/JavaScript assets served by a token-protected loopback
   HTTP API;
 - a **Go** backend that talks to the mouse through Linux **hidraw**;
-- a protocol reverse-engineered from 72 Windows **USBPcap** captures of the
-  vendor Windows application (67 wired, 5 over the 2.4 GHz receiver) and
+- a protocol reverse-engineered from 74 Windows **USBPcap** captures of the
+  vendor Windows application (69 wired, 5 over the 2.4 GHz receiver) and
   verified on the physical wired mouse;
 - local profiles, firmware macros, safety backups and an app-side write record;
 - KDE/KWin pointer-setting integration, desktop notifications, KDE file
@@ -75,8 +75,8 @@ and the factory-reset command through this application's UI.
 
 Packet encoders are compared byte-for-byte with the Windows captures
 (`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
-`usbpcap/`). The 72 captures contain 99 report-6 writes with valid checksums and
-99 successful acknowledgements: 92 on the wired mouse and 7 on the 2.4 GHz
+`usbpcap/`). The 74 captures contain 101 report-6 writes with valid checksums
+and 101 successful acknowledgements: 94 on the wired mouse and 7 on the 2.4 GHz
 receiver. The protocol is documented in
 [docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md) and
 [docs/USBPCAP_ANALYSIS.md](docs/USBPCAP_ANALYSIS.md).
@@ -170,9 +170,11 @@ the 2.4 GHz receiver can be configured.
   movement, lighting-off-while-moving and sleep time.
 - LOD uses command 5 with the captured 0x01/0x02 value and 0xFF padding.
   USBPcap 70 and 71 captured the vendor application changing it over the
-  2.4 GHz receiver. No status field reports LOD; on wired USB it is read from
-  flash offset `0x76`. The stored value was hardware-verified on the wired
-  mouse.
+  2.4 GHz receiver, and USBPcap 72 and 73 captured the same change on the
+  wired mouse. No status field reports LOD and no capture contains a LOD read;
+  on wired USB the stored value is read from flash offset `0x76` through the
+  IAP path. The stored value was hardware-verified on the wired mouse. The
+  2.4 GHz receiver cannot read the settings flash, so LOD is write-only there.
 - Mouse movement speed, scroll speed and double-click speed are KDE pointer
   settings on the host, not mouse firmware.
 

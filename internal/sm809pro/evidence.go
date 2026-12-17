@@ -6,6 +6,11 @@ package sm809pro
 // it. Those are the groups with direct 2.4 GHz capture evidence; the other
 // groups share the same encoders and descriptor layout but have not been
 // observed through the receiver.
+//
+// The wired mouse now has its own LOD captures (USBPcap 72 and 73). They use
+// the same command-5 layout as the receiver captures and contain no status
+// record or LOD read request. With no LOD field in status, the wired LOD read
+// remains a settings-flash read at 0x76 rather than a HID command response.
 var wirelessCapturedGroups = []string{GroupDPI, GroupPoll, GroupLOD, GroupLight}
 
 // wirelessCaptureSource names the capture that exercises a 2.4 GHz group.
@@ -28,6 +33,17 @@ func wirelessCaptureSource(group string) string {
 // receiver in the supplied USBPcap captures. The result is a copy.
 func WirelessCapturedGroups() []string {
 	return append([]string(nil), wirelessCapturedGroups...)
+}
+
+// wiredCaptureSource names the capture that exercises a wired group when a
+// more specific source is available.
+func wiredCaptureSource(group string) string {
+	switch group {
+	case GroupLOD:
+		return "USBPcap 72 and 73 (command 5, 1 mm and 2 mm) and wired flash read-back at 0x76"
+	default:
+		return "wired 04f3:809e capture and hardware verification"
+	}
 }
 
 // VerifiedGroupsForMode returns the command groups that have direct evidence
@@ -75,7 +91,7 @@ func GroupEvidenceForMode(m Mode, group string) string {
 	case ModeWired:
 		for _, known := range AllGroups {
 			if known == group {
-				return "wired 04f3:809e capture and hardware verification"
+				return wiredCaptureSource(group)
 			}
 		}
 		return ""

@@ -38,18 +38,23 @@ Result: exit code 0 for every package.
 
 The protocol suite now includes:
 
-- `TestUSBPcapFixtureIntegrity` — 72 captures (67 wired, 5 receiver), 99
+- `TestUSBPcapFixtureIntegrity` — 74 captures (69 wired, 5 receiver), 101
   report-6 SET requests, all checksums match the production checksum
-  function, all 99 acknowledgement reads are `06 01…`, all 159
+  function, all 101 acknowledgement reads are `06 01…`, all 159
   input-report-4 records parse, and the command list contains
   1/2/3/4/5/6/7/8/15 but not 9/10/16/17. Each capture also records the
-  target device descriptor, configuration descriptor and connection mode.
+  target device descriptor, configuration descriptor, connection mode and a
+  summary of every interrupt-IN endpoint/report ID with its count.
 - `TestWirelessCapturesIdentifyTheReceiver` — checks `04f3:809f`, the wireless
   mode, the USB bus, the same two-interface configuration descriptor as the
   wired mouse and that the wireless mode refuses the wired IAP read.
 - `TestWirelessEncodersMatchCapturedCommands` — byte-for-byte comparisons for
   receiver DPI X/Y (capture 67), the lighting refresh (67), polling (68) and
   lighting mode 1 (69), plus LOD 1 mm (70) and 2 mm (71).
+- `TestWiredLODCapturesMatchCommandFiveEncoder` — byte-for-byte comparisons
+  for wired LOD 1 mm (72) and 2 mm (73), proof that the wired and receiver
+  wires differ only in sequence/checksum, and that the wired captures contain
+  no status response or other HID read request.
 - `TestWirelessCaptureEvidenceScope` and
   `TestWirelessStatusReportsConfirmAppliedChanges` — the receiver captures
   contain only commands 2, 4, 5 and 6, their acknowledgements are `06 01…`, the
@@ -62,6 +67,14 @@ The protocol suite now includes:
   compares both 9-action packets, verifying the 18-button order and defaults.
 - `TestDecodePhysicalSM809ProConfig` — decodes the real flash dump, checks the
   DPI/lighting/power/sensor/button fields and builds every command group.
+- `TestDecodeMouseRejectsUnknownStoredLOD` and
+  `TestDecodeLODMatchesTheCapturedValueMapping` — the stored LOD byte 1/2 maps
+  to 1/2 mm and any other stored value is rejected rather than defaulted.
+- `TestParseCommandAckAcceptsCapturedShape`,
+  `TestParseCommandAckRejectsUnexpectedResponses` and
+  `TestSendCommandRejectsMalformedAcknowledgement` — the strict 32-byte
+  acknowledgement parser rejects wrong report IDs, lengths, ack bytes and
+  non-zero payloads.
 - `TestSchema1ProfileMigratesTo18ButtonsAndCapturedLighting` — verifies that a
   schema-1 16-button profile with lighting mode 9 becomes an 18-button profile
   with mode 15/green, preserving existing buttons.
@@ -73,6 +86,14 @@ The protocol suite now includes:
 The old `TestEncodersMatchReference` reference-layout assertions for 16-button
 keys, FF-padded DPI and mode-only lighting were replaced because the Windows
 captures show a different layout. The reference fixture files are retained.
+
+The USBPcap 72/73 analysis pass added the wired LOD, strict acknowledgement and
+LOD-decoder tests above. Those automated tests ran without hardware access.
+The seven physical round-trip results below are from the earlier wired session
+and were not repeated for this pass; in particular, the tightened
+acknowledgement validator has not yet been exercised on a physical mouse. The
+optional browser smoke test was not run in this pass because geckodriver was
+not available; `node --check web/app.js` passed.
 
 ## Hardware tests
 
@@ -183,14 +204,15 @@ The wired `04f3:809e` results are:
 | DPI X/Y stage write and read-back | Verified |
 | Power, wake, lighting-off-while-moving | Verified (stored/read back) |
 | Angle snap, motion sync, ripple | Verified (stored/read back) |
-| Lift-off distance | Verified on wired hardware (stored/read back); receiver write captured in 70/71 |
+| Lift-off distance | Verified on wired hardware (stored/read back); wired and receiver writes captured in 72/73 and 70/71 |
 | Firmware macro upload, read-back and erase | Verified for a basic keyboard macro |
 | Read-only config read and 0x87 layout | Verified |
 
 Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the visible
 LED output, the physical key/media output, complex macro events and the
 wireless persistence paths. The receiver's command protocol is covered by
-USBPcap 67–71, but no receiver write was performed by this application. The
+USBPcap 67–71 and the wired LOD command by 72/73, but no receiver write was
+performed by this application. The
 factory-reset UI flow is covered by capture and mock/serve tests, not hardware.
 Bluetooth configuration is out of scope. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

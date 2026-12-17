@@ -1,8 +1,8 @@
 # SOLAKAKA SM809 Pro — captured USB/HID protocol
 
 This document describes the protocol implemented by `internal/sm809pro` and
-exercised through Linux `hidraw`. It is based on the 72 Windows USBPcap files
-in `usbpcap/` (67 wired, 5 through the 2.4 GHz receiver), the live HID report
+exercised through Linux `hidraw`. It is based on the 74 Windows USBPcap files
+in `usbpcap/` (69 wired, 5 through the 2.4 GHz receiver), the live HID report
 descriptors read from the physical wired mouse, and reversible hardware
 read-back tests. It is not the same packet layout as the web-driver reference
 described in the SM809-Control project; see
@@ -18,9 +18,9 @@ Every claim below has one of these confidence levels:
 
 ## 1. Device and USB topology
 
-The wired target in captures `00`–`66` is `04f3:809e` (Elan Microelectronics),
-product string `SM809Pro`, `bcdDevice` `0x0109`. The 2.4 GHz receiver files
-`67`–`71` target `04f3:809f`.
+The wired target in captures `00`–`66` and `72`–`73` is `04f3:809e` (Elan
+Microelectronics), product string `SM809Pro`, `bcdDevice` `0x0109`. The 2.4 GHz
+receiver files `67`–`71` target `04f3:809f`.
 
 | Property | Value |
 |---|---|
@@ -73,16 +73,18 @@ captured packet format:
 |---|---|---|
 | Feature report 6 / input report 4 | Captured and hardware-verified | Captured in 67–71 |
 | DPI (command 2), polling (4), lighting (6) | Captured and hardware-verified | Captured through the receiver |
-| LOD (command 5) | Hardware-verified encoder on the wired mouse; no wired capture | Captured through the receiver (70, 71); not hardware-tested on the receiver |
+| LOD (command 5) | Captured in 72/73 and hardware-verified | Captured through the receiver (70, 71); not hardware-tested on the receiver |
 | Keys (1), DPI colours (3), power (7), sensor (8), reset (15), macros (16/17) | Captured/hardware-verified | Shared encoder; no receiver capture or receiver hardware test |
 | IAP memory read (`0xBF`) | Wired only | Refused by the application; the dongle would answer the channel itself |
 
 The receiver writes were DPI X/Y at 1400 DPI in stage 2 and a lighting refresh
 (capture 67), polling 500 → 1000 Hz (capture 68), lighting mode 1 with the
 stored aqua colour (capture 69), and LOD 2 mm → 1 mm and 1 mm → 2 mm
-(captures 70 and 71). Each is one SET_REPORT(6) followed by the standard
+(captures 70 and 71). Captures 72 and 73 repeat the 2 mm ↔ 1 mm LOD change on
+the wired mouse. Each is one SET_REPORT(6) followed by the standard
 acknowledgement. The receiver's status changed after the polling and lighting
-writes; LOD is not carried in the status report.
+writes; LOD is not carried in the status report. The wired LOD captures contain
+no status record at all.
 
 ## 2. HID report descriptors (interface 1)
 
@@ -185,8 +187,8 @@ persistence needs to be proven.
 
 ## 5. Commands present in the Windows captures
 
-The captures contain 99 report-6 writes: command 1 (34 packets), 2 (20), 3 (4),
-4 (5), 5 (2), 6 (14), 7 (11), 8 (7) and 15 (2). The receiver contributes
+The captures contain 101 report-6 writes: command 1 (34 packets), 2 (20), 3 (4),
+4 (5), 5 (4), 6 (14), 7 (11), 8 (7) and 15 (2). The receiver contributes
 commands 2 (2 packets), 4 (1), 5 (2) and 6 (2); commands 1, 3, 7, 8 and 15
 appear only on the wired mouse. Commands 9, 10, 16 and 17 do not appear.
 
@@ -196,7 +198,7 @@ appear only on the wired mouse. Commands 9, 10, 16 and 17 do not appear.
 | 2 | DPI | 2 (X), 18 (Y) | `current, mask, 8×(lo,hi)` | `00` | Yes |
 | 3 | DPI indicator colours | 1 | `8×(R,G,B)` | `00` | Yes |
 | 4 | Polling rate | 1 | `code` | `00` | Yes |
-| 5 | Lift-off distance | 1 | `lod` (1 or 2) | `FF` | Yes, receiver 70/71; hardware-tested on wired |
+| 5 | Lift-off distance | 1 | `lod` (1 or 2) | `FF` | Yes, wired 72/73 and receiver 70/71; hardware-tested on wired |
 | 6 | Lighting | 1 | `scheme, mode, brightnessSpeed, direction, R, G, B` | `00` | Yes |
 | 7 | Power / wake | 1 | `sleepMin, wake, lightOffWhileMoving` | `00` | Yes |
 | 8 | Sensor options | 1 | `angleSnap, motionSync, ripple` | `00` | Yes |
@@ -306,25 +308,37 @@ body: 1 or 2 (millimetres), then 0xFF padding
 ```
 
 USBPcap 70 and 71 captured the vendor application changing LOD through the
-2.4 GHz receiver: 2 mm → 1 mm and 1 mm → 2 mm. Only 1 mm and 2 mm are
-confirmed, and the application accepts no other value. The packet is a single
+2.4 GHz receiver; USBPcap 72 and 73 captured the same 2 mm → 1 mm and
+1 mm → 2 mm operations on the wired mouse. Only 1 mm and 2 mm are confirmed,
+and the application accepts no other value. Each operation is a single
 command-5 write; no initialization, commit or additional feature report is
 sent. The `GET_REPORT(6)` acknowledgement is the usual `06 01` response.
 
 ```text
-06 05 19 01 0c 01 ff ff ... ff   # capture 70: 1 mm, sequence 0x19
-06 05 1a 01 0e 02 ff ff ... ff   # capture 71: 2 mm, sequence 0x1a
+06 05 19 01 0c 01 ff ff ... ff   # capture 70, receiver: 1 mm, sequence 0x19
+06 05 1a 01 0e 02 ff ff ... ff   # capture 71, receiver: 2 mm, sequence 0x1a
+06 05 0b 01 fe 01 ff ff ... ff   # capture 72, wired:    1 mm, sequence 0x0b
+06 05 0c 01 00 02 ff ff ... ff   # capture 73, wired:    2 mm, sequence 0x0c
 ```
 
 The checksum is at report offset 4, after `sub=1`, and covers the ID, command,
-sequence, sub, value and `FF` padding. The `0c`/`0e` bytes are checksums, not a
-second payload byte. The captured body is identical in layout to the
-web-driver reference, so the production encoder is unchanged:
-`EncodeLOD` in `internal/sm809pro/protocol.go`. No status field carries LOD.
-On wired USB the value is read from flash offset `0x76` through the read-only
-IAP path. The 2.4 GHz capture does not include a flash read, so persistence
-after the wireless write is not directly observed; the wired hardware
-round-trip of the same encoder changed that flash byte 2 → 1 → 2.
+sequence, sub, value and `FF` padding. The `0c`, `0e`, `fe` and `00` bytes are
+checksums, not a second payload byte. The wired and receiver wires differ only
+in the sequence and its checksum; the command, `sub=01`, value and padding are
+identical. The captured body is identical in layout to the web-driver
+reference, so the production encoder is unchanged: `EncodeLOD` in
+`internal/sm809pro/protocol.go`. `DecodeLOD` maps the captured value byte back
+to millimetres, and the wired settings decode rejects any stored value outside
+1/2 instead of substituting a default.
+
+No status field carries LOD, and no capture contains a command-5 read.
+On wired USB the stored value is read from flash offset `0x76` through the
+read-only IAP path and decoded with the same 1/2 mapping. The wired LOD
+captures do not include a flash read either, so persistence is established by
+the separate wired hardware round-trip: the same encoder changed that flash
+byte 2 → 1 → 2. The receiver captures do not include a flash read and the
+application refuses the receiver IAP channel, so LOD is write-only over
+2.4 GHz; persistence after the wireless write is not directly observed.
 
 ### 5.6 Command 6 — lighting
 
@@ -543,7 +557,9 @@ USB power they report link 1, battery 100%, charge 0, sensor `0x11`, maximum
 polling code 1, and the same DPI-level and lighting fields. Capture 68 changes
 the polling field from code 2 (500 Hz) to code 1 (1000 Hz) after command 4;
 capture 69 changes the lighting field to mode 1 after command 6. Captures 70
-and 71 carry that same polling/lighting state. This is the same input-report-4
+and 71 carry that same polling/lighting state. The wired LOD captures 72 and
+73 contain no input-report-4 record; their only interrupt-IN reports are
+interface-0 mouse data. This is the same input-report-4
 record the compatibility gate validates.
 
 The battery value is smoothed exactly as in the reference: the first 15
@@ -637,7 +653,8 @@ field was varied by the supplied captures. Command 10 was not exercised.
 Read-back confirmed each writable field: polling at `0x75`, the 18 buttons at
 `0x05–0x3A`, DPI X/Y, DPI colours, sensor options `0x77–0x79`, sleep `0x7A`,
 lighting `0x7F–0x84`, LOD at `0x76`, wake `0x85` and light-off `0x86`. The LOD
-read-back used the same encoder that USBPcap 70/71 confirm on the receiver.
+read-back used the same encoder that USBPcap 70–73 confirm on the receiver
+and wired mouse.
 
 ### Macro slots
 
@@ -711,7 +728,7 @@ unlimited local profiles, and the `Apply to mouse` action is explicit.
 
 The old `internal/sm809pro/testdata/ref.json` fixtures are retained for the
 macro encoders that the Windows captures do not exercise; the LOD fixture is
-now superseded by USBPcap 70/71. The current
+now superseded by USBPcap 70–73. The current
 capture fixtures are in `internal/sm809pro/testdata/usbpcap.json` and every
 `usbpcap/` file.
 

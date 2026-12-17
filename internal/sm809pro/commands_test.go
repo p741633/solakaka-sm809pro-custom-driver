@@ -92,6 +92,30 @@ func TestLODUsesOnlyTheCapturedPresets(t *testing.T) {
 	}
 }
 
+func TestDecodeLODMatchesTheCapturedValueMapping(t *testing.T) {
+	for value, want := range map[byte]int{0x01: 1, 0x02: 2} {
+		got, ok := DecodeLOD(value)
+		if !ok || got != want {
+			t.Errorf("DecodeLOD(%#x) = %d/%v, want %d/mm", value, got, ok, want)
+		}
+	}
+	for _, value := range []byte{0x00, 0x03, 0x0c, 0x0e, 0xff} {
+		if got, ok := DecodeLOD(value); ok {
+			t.Errorf("DecodeLOD(%#x) = %d, want unknown", value, got)
+		}
+	}
+	// The encode and decode tables must be exact inverses.
+	for _, mm := range SupportedLODValues() {
+		value, ok := LODValue(mm)
+		if !ok {
+			t.Fatalf("LODValue(%d) rejected", mm)
+		}
+		if got, ok := DecodeLOD(value); !ok || got != mm {
+			t.Errorf("DecodeLOD(LODValue(%d)) = %d/%v, want %d/true", mm, got, ok, mm)
+		}
+	}
+}
+
 func TestResetIsKnownButNeverPartOfAProfileWrite(t *testing.T) {
 	if !IsKnownGroup(GroupReset) {
 		t.Fatal("reset group is not known to the transport")

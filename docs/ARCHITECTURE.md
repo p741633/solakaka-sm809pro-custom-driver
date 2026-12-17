@@ -158,22 +158,24 @@ transport is used; the old application's USBFS helper was removed.
 - `memory.go` — settings-flash layout, macro-event decoder, mouse-memory
   decoder;
 - `iap.go` — read-only IAP request/response handling;
-- `sender.go` — the feature-report-6 send/acknowledge/retry loop;
+- `sender.go` — the feature-report-6 send/acknowledge/retry loop and the
+  strict captured 32-byte acknowledgement validator;
 - `evidence.go` — per-mode evidence boundary: wired groups are hardware
-  verified, the 2.4 GHz receiver has USBPcap evidence for DPI, polling, LOD
-  and lighting, and the remaining shared groups are reported as unverified;
+  verified (the wired LOD command is also captured in 72/73), the 2.4 GHz
+  receiver has USBPcap evidence for DPI, polling, LOD and lighting, and the
+  remaining shared groups are reported as unverified;
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
 
 The capture regression tests use
 `internal/sm809pro/testdata/usbpcap.json` (generated from every USBPcap file,
-now 67 wired and 5 receiver captures) and compare the production encoders byte
+now 69 wired and 5 receiver captures) and compare the production encoders byte
 for byte, including the 32-byte macro encoder buffers that the transport
 truncates to 31 payload bytes. The receiver captures also confirm the target
 identity, the two-interface configuration descriptor, the feature-6
 acknowledgement and the input-report-4 status changes. The old
 `testdata/ref.json` reference fixtures are retained only for the macro
-encoders that the Windows captures do not exercise; captures 70/71 supersede
+encoders that the Windows captures do not exercise; captures 70–73 supersede
 the LOD fixture.
 
 The 2.4 GHz receiver (04f3:809f) uses the same wire format and therefore the

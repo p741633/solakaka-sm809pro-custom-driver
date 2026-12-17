@@ -28,7 +28,7 @@ LED colour) was not observed by software.
 | DPI stages, X/Y, active stage | Windows capture | Yes | PAW3311 minimum 100 DPI verified |
 | DPI indicator colours | Windows capture | Yes | Full 8-colour palette |
 | Polling rate | Windows capture | Yes | 125/250/500/1000 captured |
-| Lift-off distance | Windows capture (receiver) + hardware (wired) | Yes (wired) | Command 5 values 1/2 confirmed by USBPcap 70/71; receiver write not hardware-tested |
+| Lift-off distance | Windows capture (wired and receiver) + hardware (wired) | Yes (wired) | Command 5 values 1/2 confirmed by USBPcap 70–73; receiver write not hardware-tested |
 | Sleep, wake, lighting off while moving | Windows capture | Yes | 1–20 minutes |
 | Angle snap, motion sync, ripple | Windows capture | Yes | |
 | Lighting modes 0–7, mode 15 | Windows capture | Yes (stored) | Visible effect not observed by software |
@@ -92,10 +92,12 @@ LED colour) was not observed by software.
   toggles match.
 - **Lift-off distance:** 1 or 2 mm via command 5. USBPcap 70 and 71 captured
   the vendor application sending `01` for 1 mm and `02` for 2 mm through the
-  2.4 GHz receiver. The encoder is unchanged from the reference layout and
-  was verified on the physical wired mouse, where flash offset `0x76` changed
-  and was read back. The receiver write is capture-verified only. No status
-  field carries LOD.
+  2.4 GHz receiver, and USBPcap 72 and 73 captured the same change on the
+  wired mouse. The encoder is unchanged from the reference layout and was
+  verified on the physical wired mouse, where flash offset `0x76` changed and
+  was read back. The receiver write is capture-verified only. No status field
+  carries LOD and no capture contains a LOD read: the wired value is read from
+  flash through the IAP path, and the receiver cannot read that flash.
 - **Key response time/debounce:** command 9 is documented by the reference and
   is not exposed. The app cannot verify safe debounce values on this firmware.
 - **Mouse movement speed, scroll speed, double-click speed:** these are KDE
@@ -178,7 +180,8 @@ LED colour) was not observed by software.
   LOD and lighting writes were observed through it. Other shared groups have
   no receiver capture or hardware test. Bluetooth 809d is identified only and
   is not configurable; the vendor software does not support Bluetooth
-  customization. Memory read is wired-only.
+  customization. Memory read is wired-only. The wired LOD captures 72 and 73
+  confirm the same command-5 layout on the cable and contain no status record.
 
 ## 2.4 GHz receiver
 

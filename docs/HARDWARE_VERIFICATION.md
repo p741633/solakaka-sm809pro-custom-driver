@@ -22,6 +22,12 @@ application and its flash persistence remains unverified. Bluetooth
 configuration is out of scope, has no capture or hardware evidence, and the
 write gate stays closed; it is not part of the hardware verification plan.
 
+The wired LOD writes are now also present in USBPcap 72 and 73. Those captures
+contain no status record and no HID read request; the wired LOD value is read
+only from the settings flash at `0x76`, which the LOD hardware round-trip above
+already exercises. The wireless LOD write remains write-only for this
+application because the receiver cannot read the settings flash.
+
 ## Before connecting or writing
 
 1. Build the application (or install the package).
@@ -85,7 +91,9 @@ mouse:
 5. Persistence after unplug/reconnect and after a host restart.
 6. The 2.4 GHz dongle: detection, link, status, a write acknowledgement and
    persistence. Captures 67–71 cover the command path for DPI, polling, LOD
-   and lighting but are not a hardware test of this application.
+   and lighting but are not a hardware test of this application. The wired
+   LOD command is now capture-verified in 72/73 and was hardware-tested on the
+   cable; the receiver LOD write still needs its own hardware test.
 7. The factory-reset UI action: the command is capture-verified, but the new
    Device-page flow has not been exercised on hardware.
 

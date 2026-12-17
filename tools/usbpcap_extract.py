@@ -7,20 +7,25 @@ contain bus traffic from several unrelated devices. This script:
 * parses pcapng Enhanced Packet Blocks and the USBPcap pseudo-header,
 * finds the wired 04f3:809e or 2.4 GHz 04f3:809f device descriptor in each
   capture (both use USB HID),
-* keeps only control SET_REPORT/GET_REPORT traffic for feature report 6 on
-  that device, and the pushed input report 4 status records,
+* keeps control SET_REPORT/GET_REPORT traffic for feature report 6 on that
+  device, the pushed input report 4 status records, and a per-endpoint /
+  per-report-ID summary of every interrupt-IN report,
 * records any other HID class/vendor control request on the target so the
   tests can prove the receiver has no separate initialization or handshake,
 * verifies the report-6 checksum and writes a reproducible JSON fixture.
 
-Captures 00-66 contain the wired mouse. Captures 67-71 contain the 2.4 GHz
-receiver, whose descriptor is 04f3:809f but whose vendor interface uses the
-same feature-report-6 envelope and input-report-4 status as the wired mouse.
-Captures 70-71 are the vendor application's LOD 2mm<->1mm changes; their
-command-5 payload is one value byte with 0xFF padding, and the checksum at
-wire offset 4 must not be mistaken for a second payload byte.
-The extractor records the identity and the captured USB descriptors so the
-tests can check that the wireless target really is the 809f receiver.
+Captures 00-66 and 72-73 contain the wired mouse (04f3:809e). Captures 67-71
+contain the 2.4 GHz receiver (04f3:809f), whose vendor interface uses the same
+feature-report-6 envelope and input-report-4 status as the wired mouse.
+Captures 70-71 (receiver) and 72-73 (wired) are the vendor application's LOD
+2mm<->1mm changes; their command-5 payload is one value byte with 0xFF
+padding, and the checksum at wire offset 4 must not be mistaken for a second
+payload byte. The wired LOD captures contain no input-report-4 status, so the
+LOD write is confirmed by its SET_REPORT and GET_REPORT(6) acknowledgement, not
+by a status field.
+The extractor records the identity, the captured USB descriptors and all
+interrupt-IN report IDs so the tests can check the target identity and that no
+capture contains an unreported LOD response.
 
 Usage:
     python3 tools/usbpcap_extract.py
@@ -135,10 +140,12 @@ def extract(path):
         "sets": [],
         "feature6Reads": [],
         "statusReports": [],
+        "interruptInputs": [],
         "otherClassVendorRequests": [],
     }
     if dev is None:
         return out
+    inputs = {}
     for idx, _ts, pkt in frames:
         u = parse_urb(pkt)
         if u["dev"] != dev:
@@ -174,14 +181,20 @@ def extract(path):
             # Control-IN completion. Report 6 reads are the firmware ACKs.
             if len(p) >= 2 and p[0] == REPORT6:
                 out["feature6Reads"].append({"frame": idx, "data": p.hex()})
-        elif (
-            u["xfer"] == 1
-            and u["ep"] == 0x82
-            and (u["info"] & 1)
-            and p
-            and p[0] == STATUS_REPORT
-        ):
-            out["statusReports"].append({"frame": idx, "data": p.hex()})
+        elif u["xfer"] == 1 and (u["info"] & 1) and p:
+            key = (u["ep"], p[0], len(p))
+            inputs[key] = inputs.get(key, 0) + 1
+            if u["ep"] == 0x82 and p[0] == STATUS_REPORT:
+                out["statusReports"].append({"frame": idx, "data": p.hex()})
+    out["interruptInputs"] = [
+        {
+            "endpoint": f"0x{ep:02x}",
+            "reportID": f"0x{rid:02x}",
+            "length": length,
+            "count": count,
+        }
+        for (ep, rid, length), count in sorted(inputs.items())
+    ]
     return out
 
 

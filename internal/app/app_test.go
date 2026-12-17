@@ -364,7 +364,8 @@ func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
 	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
 		t.Fatalf("captured wireless lighting group reported unverified: %v", got)
 	}
-	// Lift-off distance is also captured on the receiver (USBPcap 70/71).
+	// Lift-off distance is captured on the receiver (USBPcap 70/71) and on
+	// the wired mouse (USBPcap 72/73).
 	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"lod"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("wireless LOD apply status = %d: %s", rec.Code, rec.Body.String())

@@ -2,8 +2,8 @@
 
 The protocol implemented for the physical SM809 Pro (`04f3:809e` wired and
 `04f3:809f` over the 2.4 GHz receiver) is documented in
-[USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the 72 Windows
-USBPcap files in `usbpcap/` (67 wired, 5 receiver), the live report
+[USB_PROTOCOL.md](USB_PROTOCOL.md). That document is based on the 74 Windows
+USBPcap files in `usbpcap/` (69 wired, 5 receiver), the live report
 descriptors and hardware read-back. Packet offsets, checksums, commands, the
 status report and the 18-button flash layout are all there. The receiver uses
 the same captured report-6 and input-report-4 layout; its capture evidence
@@ -34,7 +34,7 @@ captures show a different layout for the physical SM809 Pro:
 The production encoders follow the Windows captures. The old fixtures in
 `internal/sm809pro/testdata/ref.json` are retained only for the macro encoders
 that the Windows captures do not exercise (the LOD fixture predates USBPcap
-70/71 and the capture fixture is authoritative); the capture regression
+70–73 and the capture fixture is authoritative); the capture regression
 tests are in `internal/sm809pro/usbpcap_test.go`.
 
 ## Reference-only commands
@@ -51,10 +51,12 @@ the supplied Windows captures:
 
 Command 5 (lift-off distance) is no longer reference-only: USBPcap 70 and 71
 capture the vendor application sending `[5, seq, 1, lod]` (1 or 2, `FF`
-padding) through the 2.4 GHz receiver. The production encoder already matched
-that layout and was verified on the physical wired mouse. Command 15 (factory
-reset) is present in the Windows captures (`[15, seq, 1, 0xFF]`, zero padding)
-and is exposed on the Device page behind explicit confirmation.
+padding) through the 2.4 GHz receiver, and USBPcap 72 and 73 capture the same
+operation on the wired mouse. The production encoder already matched that
+layout and was verified on the physical wired mouse, including a flash
+read-back of the value at `0x76`. Command 15 (factory reset) is present in the
+Windows captures (`[15, seq, 1, 0xFF]`, zero padding) and is exposed on the
+Device page behind explicit confirmation.
 
 ### Macro event encoding
 
@@ -86,7 +88,7 @@ macro slot and erased on the physical mouse. See
 
 ## Verification status
 
-The wired 04f3:809e protocol is verified against the 67 wired captures
+The wired 04f3:809e protocol is verified against the 69 wired captures
 (byte-for-byte encoder comparisons, checksum and acknowledgement checks) and
 against the physical mouse with seven opt-in hardware round-trip tests. The
 04f3:809f receiver is verified against its five captures for the shared

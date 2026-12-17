@@ -445,10 +445,11 @@ func TestHardwarePowerAndSensorRoundTrip(t *testing.T) {
 	})
 }
 
-// USBPcap 70 and 71 captured the vendor application's five-byte command 5
-// through the 2.4 GHz receiver. This opt-in wired test sends that production
-// encoding and checks that the firmware accepts it and stores the converted
-// value at flash offset 0x76.
+// USBPcap 70 and 71 captured the vendor application's command 5 through the
+// 2.4 GHz receiver, and USBPcap 72 and 73 captured the same command on the
+// wired mouse. This opt-in wired test sends that production encoding and
+// checks that the firmware accepts it and stores the value at flash offset
+// 0x76.
 func TestHardwareLODRoundTrip(t *testing.T) {
 	mgr, ctx, cancel, st := hardwareManager(t)
 	defer cancel()

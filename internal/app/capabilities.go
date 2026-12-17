@@ -33,7 +33,7 @@ func Capabilities() []Capability {
 			Feature: "Wired 04f3:809e protocol (Windows-application captures)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedWired,
-			Note:   "67 wired USBPcap files containing 92 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
+			Note:   "69 wired USBPcap files containing 94 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options, the command-5 lift-off distance write (72/73) and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
 		},
 		{
 			Feature: "2.4 GHz 04f3:809f", GUI: true,
@@ -99,7 +99,7 @@ func Capabilities() []Capability {
 			Feature: "Lift-off distance (LOD)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedStored,
-			Note:   "USBPcap 70 and 71 show the vendor application changing 2 mm to 1 mm and back through the 04f3:809f receiver with one command-5 feature-report-6 write and the standard GET_REPORT(6) acknowledgement. The captured body is 0x01 for 1 mm and 0x02 for 2 mm, padded with 0xFF, matching the reference encoder. Only these two values are supported. No status field carries LOD; on wired USB it is read from flash offset 0x76. The 2.4 GHz write is capture-verified but not hardware-tested.",
+			Note:   "USBPcap 70-73 show the vendor application changing 2 mm to 1 mm and back through the 04f3:809f receiver (70/71) and the wired 04f3:809e mouse (72/73). Both use one command-5 feature-report-6 write and the standard GET_REPORT(6) acknowledgement. The captured body is 0x01 for 1 mm and 0x02 for 2 mm, padded with 0xFF; only these two values are supported. No status field carries LOD and no capture contains a LOD read request. On wired USB the stored value is read from flash offset 0x76 through the IAP path; the receiver cannot read the settings flash, so LOD is write-only there. The 2.4 GHz write is capture-verified but not hardware-tested.",
 		},
 		{
 			Feature: "Battery and connection status", GUI: true,

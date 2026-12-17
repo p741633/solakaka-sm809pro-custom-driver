@@ -7,7 +7,7 @@
    "809f": "wireless24"
   }
  },
- "captureCount": 72,
+ "captureCount": 74,
  "captures": [
   {
    "file": "00-charging-status.pcapng",
@@ -88,6 +88,14 @@
      "data": "0401000400010600011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 17
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -118,6 +126,14 @@
     {
      "frame": 61,
      "data": "0401010200010200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -152,6 +168,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -182,6 +206,14 @@
     {
      "frame": 57,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -216,6 +248,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -246,6 +286,14 @@
     {
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -291,6 +339,14 @@
     {
      "frame": 67,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
     }
    ],
    "otherClassVendorRequests": []
@@ -342,6 +398,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 4
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -387,6 +451,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -427,6 +499,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 4
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -457,6 +537,14 @@
     {
      "frame": 57,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -495,6 +583,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -525,6 +621,14 @@
     {
      "frame": 61,
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -568,6 +672,14 @@
      "data": "0401020200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -607,6 +719,14 @@
     {
      "frame": 65,
      "data": "0401030200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -654,6 +774,14 @@
      "data": "0401040200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -695,6 +823,14 @@
      "data": "0401050200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -730,6 +866,14 @@
     {
      "frame": 55,
      "data": "0401050200020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -769,6 +913,14 @@
      "data": "0401000200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -795,6 +947,14 @@
     {
      "frame": 59,
      "data": "0401010200020600011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -829,6 +989,14 @@
      "data": "0401010200020700011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -859,6 +1027,14 @@
     {
      "frame": 61,
      "data": "0401010200020000011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -897,6 +1073,14 @@
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -927,6 +1111,14 @@
     {
      "frame": 57,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -965,6 +1157,14 @@
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -997,6 +1197,14 @@
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1023,6 +1231,14 @@
     {
      "frame": 51,
      "data": "0401010200020f00011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1057,6 +1273,14 @@
      "data": "0401010200020200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1089,6 +1313,14 @@
      "data": "0401010200020300011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1115,6 +1347,14 @@
     {
      "frame": 49,
      "data": "0401010200020300011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1149,6 +1389,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1175,6 +1423,14 @@
     {
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1205,6 +1461,14 @@
      "data": "0401010800020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1231,6 +1495,14 @@
     {
      "frame": 53,
      "data": "0401010400020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1265,6 +1537,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1291,6 +1571,14 @@
     {
      "frame": 53,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1325,6 +1613,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1355,6 +1651,14 @@
     {
      "frame": 55,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -1389,6 +1693,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1421,6 +1733,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1447,6 +1767,14 @@
     {
      "frame": 53,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1481,6 +1809,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1513,6 +1849,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1539,6 +1883,14 @@
     {
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1569,6 +1921,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1595,6 +1955,14 @@
     {
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1625,6 +1993,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1653,6 +2029,14 @@
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1679,6 +2063,14 @@
     {
      "frame": 49,
      "data": "0401010200020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -1726,6 +2118,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1765,6 +2165,14 @@
     {
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -1808,6 +2216,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1847,6 +2263,14 @@
     {
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -1890,6 +2314,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1931,6 +2363,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -1970,6 +2410,14 @@
     {
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2017,6 +2465,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2056,6 +2512,14 @@
     {
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2103,6 +2567,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2142,6 +2614,14 @@
     {
      "frame": 51,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2185,6 +2665,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2224,6 +2712,14 @@
     {
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2271,6 +2767,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2316,6 +2820,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 3
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2355,6 +2867,14 @@
     {
      "frame": 59,
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2398,6 +2918,14 @@
      "data": "0401010264020500011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2424,6 +2952,14 @@
     {
      "frame": 53,
      "data": "0401010264020200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
     }
    ],
    "otherClassVendorRequests": []
@@ -2484,6 +3020,14 @@
      "data": "0401010264000200011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 4
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2514,6 +3058,14 @@
     {
      "frame": 59,
      "data": "0401010164000200011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 2
     }
    ],
    "otherClassVendorRequests": []
@@ -2556,6 +3108,14 @@
      "data": "0401010164000100011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 4
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2584,6 +3144,26 @@
      "data": "0401010164000100011100010000000000000000000000000000000000000000"
     }
    ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x81",
+     "reportID": "0x00",
+     "length": 7,
+     "count": 820
+    },
+    {
+     "endpoint": "0x81",
+     "reportID": "0x01",
+     "length": 7,
+     "count": 1
+    },
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
    "otherClassVendorRequests": []
   },
   {
@@ -2610,6 +3190,88 @@
     {
      "frame": 775,
      "data": "0401010164000100011100010000000000000000000000000000000000000000"
+    }
+   ],
+   "interruptInputs": [
+    {
+     "endpoint": "0x82",
+     "reportID": "0x04",
+     "length": 32,
+     "count": 1
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "72-wired-mouse-lod-height-2mm-to-1mm.pcapng",
+   "targetAddress": 4,
+   "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 1095,
+     "wire": "06050b01fe01ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 1098,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [],
+   "interruptInputs": [
+    {
+     "endpoint": "0x81",
+     "reportID": "0x00",
+     "length": 7,
+     "count": 1240
+    },
+    {
+     "endpoint": "0x81",
+     "reportID": "0x01",
+     "length": 7,
+     "count": 2
+    }
+   ],
+   "otherClassVendorRequests": []
+  },
+  {
+   "file": "73-wired-mouse-lod-height-1mm-to-2mm.pcapng",
+   "targetAddress": 4,
+   "targetPID": "809e",
+   "targetMode": "wired",
+   "targetDeviceDescriptor": "1201100100000040f3049e80090100020001",
+   "targetConfigurationDescriptor": "09023b00020100a0190904000001030102000921000100012249000705810340000109040100010300000009210001000122bd0007058203400001",
+   "sets": [
+    {
+     "frame": 1061,
+     "wire": "06050c010002ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "checksumOK": true
+    }
+   ],
+   "feature6Reads": [
+    {
+     "frame": 1064,
+     "data": "0601000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "statusReports": [],
+   "interruptInputs": [
+    {
+     "endpoint": "0x81",
+     "reportID": "0x00",
+     "length": 7,
+     "count": 1221
+    },
+    {
+     "endpoint": "0x81",
+     "reportID": "0x01",
+     "length": 7,
+     "count": 3
     }
    ],
    "otherClassVendorRequests": []

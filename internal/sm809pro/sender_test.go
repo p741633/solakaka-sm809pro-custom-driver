@@ -13,6 +13,7 @@ type fakeTransport struct {
 	setErr     error
 	getErr     error
 	acks       []byte
+	replies    [][]byte
 	lastSet    []byte
 	lastReport byte
 }
@@ -28,14 +29,34 @@ func (f *fakeTransport) GetFeature(id byte, dataLen int) ([]byte, error) {
 	if f.getErr != nil {
 		return nil, f.getErr
 	}
+	if len(f.replies) > 0 {
+		b := f.replies[0]
+		f.replies = f.replies[1:]
+		return append([]byte(nil), b...), nil
+	}
 	if len(f.acks) > 0 {
 		b := f.acks[0]
 		f.acks = f.acks[1:]
 		if b == 1 {
-			return []byte{CommandReportID, 1}, nil
+			return validAck(), nil
 		}
 	}
-	return []byte{CommandReportID, 0}, nil
+	return invalidAck(), nil
+}
+
+// validAck is the 32-byte acknowledgement shape seen in every capture:
+// report ID 6, byte 1 = 1 and 30 zero bytes.
+func validAck() []byte {
+	b := make([]byte, CommandReportLen)
+	b[0] = CommandReportID
+	b[1] = 1
+	return b
+}
+
+func invalidAck() []byte {
+	b := make([]byte, CommandReportLen)
+	b[0] = CommandReportID
+	return b
 }
 
 func TestSendCommandAcknowledges(t *testing.T) {
@@ -50,6 +71,52 @@ func TestSendCommandAcknowledges(t *testing.T) {
 	}
 	if ft.setCalls != 1 || ft.getCalls != 1 || ft.lastReport != CommandReportID || len(ft.lastSet) != CommandReportDataLen {
 		t.Fatalf("transport calls = set %d get %d report %d data %d", ft.setCalls, ft.getCalls, ft.lastReport, len(ft.lastSet))
+	}
+}
+
+func TestParseCommandAckAcceptsCapturedShape(t *testing.T) {
+	if err := ParseCommandAck(validAck()); err != nil {
+		t.Fatalf("captured acknowledgement shape rejected: %v", err)
+	}
+}
+
+func TestParseCommandAckRejectsUnexpectedResponses(t *testing.T) {
+	wrongID := validAck()
+	wrongID[0] = 0x05
+	nonZero := validAck()
+	nonZero[2] = 0x01
+	cases := []struct {
+		name string
+		raw  []byte
+	}{
+		{"empty", nil},
+		{"short", []byte{CommandReportID, 1}},
+		{"oversized", append(validAck(), 0)},
+		{"wrong report ID", wrongID},
+		{"not acknowledged", invalidAck()},
+		{"non-zero payload", nonZero},
+	}
+	for _, tc := range cases {
+		err := ParseCommandAck(tc.raw)
+		if err == nil {
+			t.Errorf("%s: accepted", tc.name)
+			continue
+		}
+		if !errors.Is(err, ErrNoAck) {
+			t.Errorf("%s: error %v does not wrap ErrNoAck", tc.name, err)
+		}
+	}
+}
+
+func TestSendCommandRejectsMalformedAcknowledgement(t *testing.T) {
+	pkt := EncodeLOD(1, func() byte { return 5 })
+	ft := &fakeTransport{replies: [][]byte{{CommandReportID, 1}, {CommandReportID, 1}, {CommandReportID, 1}}}
+	err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3)
+	if !errors.Is(err, ErrNoAck) {
+		t.Fatalf("error = %v, want ErrNoAck", err)
+	}
+	if ft.getCalls != 3 {
+		t.Fatalf("acknowledgement reads = %d, want 3", ft.getCalls)
 	}
 }
 

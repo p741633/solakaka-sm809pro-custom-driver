@@ -33,6 +33,12 @@ type usbCapture struct {
 		Frame int    `json:"frame"`
 		Data  string `json:"data"`
 	} `json:"statusReports"`
+	InterruptInputs []struct {
+		Endpoint string `json:"endpoint"`
+		ReportID string `json:"reportID"`
+		Length   int    `json:"length"`
+		Count    int    `json:"count"`
+	} `json:"interruptInputs"`
 	OtherClassVendorRequests []struct {
 		Frame         int    `json:"frame"`
 		BMRequestType string `json:"bmRequestType"`
@@ -115,8 +121,8 @@ func compareWire(t *testing.T, name string, got, want []byte) {
 
 func TestUSBPcapFixtureIntegrity(t *testing.T) {
 	f, _ := loadUSBCaptures(t)
-	if f.CaptureCount != 72 || len(f.Captures) != 72 {
-		t.Fatalf("capture count = %d (expected 72)", len(f.Captures))
+	if f.CaptureCount != 74 || len(f.Captures) != 74 {
+		t.Fatalf("capture count = %d (expected 74)", len(f.Captures))
 	}
 	sets, reads, statuses := 0, 0, 0
 	commands := map[byte]int{}
@@ -169,9 +175,32 @@ func TestUSBPcapFixtureIntegrity(t *testing.T) {
 		for _, r := range c.Feature6Reads {
 			reads++
 			data := unhex(t, r.Data)
-			if len(data) < 2 || data[0] != CommandReportID || data[1] != 1 {
-				t.Errorf("%s frame %d: acknowledgement = %x", c.File, r.Frame, data)
+			if err := ParseCommandAck(data); err != nil {
+				t.Errorf("%s frame %d: acknowledgement rejected: %v (%x)", c.File, r.Frame, err, data)
 			}
+		}
+		statusSummary := 0
+		for _, in := range c.InterruptInputs {
+			switch in.Endpoint {
+			case "0x81":
+				if in.ReportID != "0x00" && in.ReportID != "0x01" {
+					t.Errorf("%s: unexpected interface-0 input report %s (%d bytes, %d times)",
+						c.File, in.ReportID, in.Length, in.Count)
+				}
+			case "0x82":
+				if in.ReportID != "0x04" {
+					t.Errorf("%s: unexpected interface-1 input report %s", c.File, in.ReportID)
+				}
+				if in.ReportID == "0x04" {
+					statusSummary += in.Count
+				}
+			default:
+				t.Errorf("%s: interrupt input on unexpected endpoint %s", c.File, in.Endpoint)
+			}
+		}
+		if statusSummary != len(c.StatusReports) {
+			t.Errorf("%s: interrupt-input summary lists %d status reports, detail has %d",
+				c.File, statusSummary, len(c.StatusReports))
 		}
 		for _, s := range c.StatusReports {
 			statuses++
@@ -190,11 +219,11 @@ func TestUSBPcapFixtureIntegrity(t *testing.T) {
 		}
 	}
 	t.Logf("captures=%d report6Sets=%d ackReads=%d statusReports=%d", len(f.Captures), sets, reads, statuses)
-	if sets != 99 || reads != 99 || statuses != 159 {
-		t.Fatalf("fixture totals sets=%d reads=%d status=%d, want 99/99/159", sets, reads, statuses)
+	if sets != 101 || reads != 101 || statuses != 159 {
+		t.Fatalf("fixture totals sets=%d reads=%d status=%d, want 101/101/159", sets, reads, statuses)
 	}
-	if targets["809e"] != 67 || targets["809f"] != 5 {
-		t.Fatalf("fixture targets = %v, want 67 wired and 5 wireless captures", targets)
+	if targets["809e"] != 69 || targets["809f"] != 5 {
+		t.Fatalf("fixture targets = %v, want 69 wired and 5 wireless captures", targets)
 	}
 	for _, c := range []byte{1, 2, 3, 4, 5, 6, 7, 8, 15} {
 		if commands[c] == 0 {
@@ -205,6 +234,9 @@ func TestUSBPcapFixtureIntegrity(t *testing.T) {
 		if commands[c] != 0 {
 			t.Errorf("capture fixture unexpectedly contains command %d", c)
 		}
+	}
+	if commands[5] != 4 {
+		t.Errorf("capture fixture contains %d command-5 writes, want 4 (two receiver, two wired)", commands[5])
 	}
 }
 
@@ -306,6 +338,67 @@ func TestWirelessEncodersMatchCapturedCommands(t *testing.T) {
 	compareWire(t, "wireless LOD 2 mm",
 		withReportID(EncodeLOD(2, captureSeq(captureWire(t, c, 0)))),
 		captureWire(t, c, 0))
+}
+
+// TestWiredLODCapturesMatchCommandFiveEncoder covers the two wired LOD
+// captures (USBPcap 72 and 73). They use the same command-5 layout as the
+// receiver captures, but the wired captures contain no input-report-4 status
+// and no LOD read request. That is why the wired read-back path is the
+// settings flash (offset 0x76), not a HID response.
+func TestWiredLODCapturesMatchCommandFiveEncoder(t *testing.T) {
+	_, byFile := loadUSBCaptures(t)
+	cases := []struct {
+		name     string
+		mm       int
+		receiver string
+	}{
+		{"72-wired-mouse-lod-height-2mm-to-1mm.pcapng", 1, "70-mouse-lod-height-2mm-to-1mm.pcapng"},
+		{"73-wired-mouse-lod-height-1mm-to-2mm.pcapng", 2, "71-mouse-lod-height-1mm-to-2mm.pcapng"},
+	}
+	for _, tc := range cases {
+		c, ok := byFile[tc.name]
+		if !ok {
+			t.Fatalf("missing wired LOD capture %s", tc.name)
+		}
+		if c.TargetPID != "809e" || c.TargetMode != string(ModeWired) {
+			t.Fatalf("%s: target = %s/%s, want 809e/wired", tc.name, c.TargetPID, c.TargetMode)
+		}
+		if len(c.Sets) != 1 || len(c.Feature6Reads) != 1 {
+			t.Fatalf("%s: sets=%d acks=%d, want 1/1", tc.name, len(c.Sets), len(c.Feature6Reads))
+		}
+		if len(c.StatusReports) != 0 {
+			t.Fatalf("%s: unexpected status report; wired LOD has no status evidence", tc.name)
+		}
+		if len(c.OtherClassVendorRequests) != 0 {
+			t.Fatalf("%s: unexpected HID class/vendor request %+v", tc.name, c.OtherClassVendorRequests)
+		}
+		wire := captureWire(t, c, 0)
+		compareWire(t, "wired LOD "+tc.name,
+			withReportID(EncodeLOD(tc.mm, captureSeq(wire))), wire)
+		if err := ParseCommandAck(unhex(t, c.Feature6Reads[0].Data)); err != nil {
+			t.Fatalf("%s: captured acknowledgement rejected: %v", tc.name, err)
+		}
+		for _, in := range c.InterruptInputs {
+			if in.Endpoint != "0x81" || (in.ReportID != "0x00" && in.ReportID != "0x01") {
+				t.Errorf("%s: unexpected interrupt input %s report %s", tc.name, in.Endpoint, in.ReportID)
+			}
+		}
+
+		// The wired and receiver wires for the same operation must differ only
+		// in the rolling sequence (byte 2) and its checksum (byte 4).
+		radio := captureWire(t, byFile[tc.receiver], 0)
+		if len(wire) != len(radio) {
+			t.Fatalf("%s: wire length %d differs from receiver %d", tc.name, len(wire), len(radio))
+		}
+		for i := range wire {
+			if i == 2 || i == 4 {
+				continue
+			}
+			if wire[i] != radio[i] {
+				t.Fatalf("%s: wired byte %d = 0x%02x, receiver = 0x%02x", tc.name, i, wire[i], radio[i])
+			}
+		}
+	}
 }
 
 // TestWirelessCaptureEvidenceScope records which command groups the receiver

@@ -54,7 +54,7 @@ Usage:
   solakaka-sm809pro [flags]
 
 Targets:
-  wired USB       04f3:809e (captured and hardware-verified)
+  wired USB       04f3:809e (captured, including LOD in USBPcap 72-73; hardware-verified)
   2.4 GHz dongle  04f3:809f (captured in USBPcap 67-71 for DPI/polling/LOD/lighting; not hardware-tested)
   Bluetooth       04f3:809d (identified only; configuration is out of scope)
 

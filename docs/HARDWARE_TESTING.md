@@ -13,7 +13,8 @@ SOLAKAKA SM809 Pro connected by USB:
 
 Physical verification of the wireless dongle and Bluetooth was **not**
 available. The receiver's protocol is covered by USBPcap 67–71, but no write
-through it has been exercised by this application on hardware. Bluetooth
+through it has been exercised by this application on hardware. The same LOD
+command on the wired mouse is covered by USBPcap 72 and 73. Bluetooth
 configuration is out of scope and is not tested. The status is
 documented in
 [FEATURE_SUPPORT.md](FEATURE_SUPPORT.md).
@@ -103,14 +104,16 @@ go vet ./...
 ```
 
 `internal/sm809pro/usbpcap_test.go` compares the production encoders byte for
-byte with the 72 Windows captures (67 wired, 5 receiver), validates every
+byte with the 74 Windows captures (69 wired, 5 receiver), validates every
 captured checksum and acknowledgement, parses every captured input report 4,
 checks the 18-button order on all 17 key captures, checks the receiver
 identity/descriptor and its DPI/polling/LOD/lighting writes, confirms the LOD
-value and checksum placement from captures 70 and 71, and checks that commands
-9, 10, 16 and 17 are absent from the captures. It also checks that the
-receiver captures contain no keys, DPI-colour, power, sensor, reset or macro
-commands. `internal/sm809pro/memory_test.go` decodes the real flash dump
+value and checksum placement from captures 70–73 on both connection modes,
+and checks that commands 9, 10, 16 and 17 are absent from the captures. It
+also checks that the receiver captures contain no keys, DPI-colour, power,
+sensor, reset or macro commands, and that the wired LOD captures contain no
+status or HID read request. The acknowledgement parser rejects responses with
+the wrong report ID, length or payload. `internal/sm809pro/memory_test.go` decodes the real flash dump
 and the reference macro slot. The `web` package tests ensure the production UI
 does not expose protocol diagnostics or reverse-engineering notes.
 

@@ -50,7 +50,7 @@ evidence. Neither is a substitute for observing the physical LED or key output.
 | DPI stages | Sensor table and live sensor type | Hardware round-trip passed; PAW3311 minimum 100 DPI verified |
 | DPI colours | Eight RGB values | Hardware round-trip stored/restored |
 | Polling rate | Captured codes and max-rate policy | Hardware round-trip passed |
-| Lift-off distance | Command 5, 1/2 mm | Wired hardware round-trip and flash read-back passed; receiver captures 70/71 byte-exact |
+| Lift-off distance | Command 5, 1/2 mm | Wired hardware round-trip and flash read-back passed; wired and receiver captures 70–73 byte-exact |
 | Power, sensor options | Commands 7, 8 | Hardware round-trips passed |
 | Lighting | Modes 0–7 and 15, RGB, opaque brightness/speed/direction | Mode/colour storage verified; visible effect not observed |
 | Battery / charging / link | Input report 4, settle and smoothing | Verified; feature report 5 is not status on this firmware. Receiver captures use the same status layout |

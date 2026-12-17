@@ -103,7 +103,9 @@ and status probe are the verification evidence.
 - `04f3:809f` was captured in USBPcap 67–71. The receiver uses the same
   feature-6 command/acknowledgement and input-report-4 status path as the wired
   mouse. DPI, polling, LOD and lighting writes were observed through it
-  (LOD in captures 70 and 71).
+  (LOD in captures 70 and 71). The wired LOD command is captured separately in
+  USBPcap 72 and 73; those captures contain no status record, so the wired
+  value is read from the settings flash and the receiver cannot read it at all.
 - Button mapping and macros, DPI colours, power/wake, sensor options and
   factory reset use the same shared encoders but have no receiver capture or
   receiver

@@ -1,6 +1,9 @@
 package sm809pro
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 	identities := SupportedIdentities()
@@ -54,6 +57,12 @@ func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
 	}
 	if got := UnverifiedGroupsForMode(ModeBluetooth); len(got) != len(AllGroups) {
 		t.Errorf("Bluetooth unverified groups = %v", got)
+	}
+	if got := GroupEvidenceForMode(ModeWired, GroupLOD); !strings.Contains(got, "72 and 73") {
+		t.Errorf("wired LOD evidence = %q, want the wired captures 72/73", got)
+	}
+	if got := GroupEvidenceForMode(ModeWireless, GroupLOD); !strings.Contains(got, "70 and 71") {
+		t.Errorf("wireless LOD evidence = %q, want the receiver captures 70/71", got)
 	}
 	// The returned slices must not alias the package-level tables.
 	got := VerifiedGroupsForMode(ModeWireless)

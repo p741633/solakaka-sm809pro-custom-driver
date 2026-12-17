@@ -3,6 +3,7 @@ package sm809pro
 import (
 	"bytes"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -114,6 +115,46 @@ func TestDecodeMouseRejectsBlankFlash(t *testing.T) {
 	}
 	if _, err := DecodeMouse(MouseMemory{Config: c, Macros: map[int][]byte{}}, 0x11); err == nil {
 		t.Fatal("blank flash accepted as a profile")
+	}
+}
+
+// USBPcap 70-73 and the wired flash read-back agree that the LOD byte is 1 or
+// 2. A stored value outside that set must not silently become the profile
+// default (2 mm), because that would display a value the mouse did not report.
+func TestDecodeMouseRejectsUnknownStoredLOD(t *testing.T) {
+	cfg, err := os.ReadFile("testdata/flash/config_7C000_sm809pro.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := append([]byte(nil), cfg[:ConfigLen]...)
+	for _, tc := range []struct {
+		value byte
+		mm    int
+	}{
+		{1, 1},
+		{2, 2},
+	} {
+		c := append([]byte(nil), base...)
+		c[cfgLOD] = tc.value
+		decoded, err := DecodeMouse(MouseMemory{Config: c, Macros: map[int][]byte{}}, 0x11)
+		if err != nil {
+			t.Fatalf("stored LOD %#x: %v", tc.value, err)
+		}
+		if decoded.Config.Performance.LOD != tc.mm {
+			t.Errorf("stored LOD %#x decoded as %d mm, want %d", tc.value, decoded.Config.Performance.LOD, tc.mm)
+		}
+	}
+	for _, value := range []byte{0x00, 0x03, 0xff} {
+		c := append([]byte(nil), base...)
+		c[cfgLOD] = value
+		_, err := DecodeMouse(MouseMemory{Config: c, Macros: map[int][]byte{}}, 0x11)
+		if err == nil {
+			t.Errorf("stored LOD %#x accepted and defaulted", value)
+			continue
+		}
+		if !strings.Contains(err.Error(), "lift-off distance") {
+			t.Errorf("stored LOD %#x error = %v", value, err)
+		}
 	}
 }
 

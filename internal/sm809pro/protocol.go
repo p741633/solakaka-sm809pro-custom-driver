@@ -70,13 +70,17 @@ const (
 // Command 5 has the same four-byte prefix as the web-driver reference
 // ({cmd, seq, sub=1, millimetres}) and the reference's 0xFF padding:
 //
-//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 70, 2 mm -> 1 mm
-//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 71, 1 mm -> 2 mm
+//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 70 (receiver), 2 -> 1 mm
+//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 71 (receiver), 1 -> 2 mm
+//	06 05 seq 01 <checksum> 01 ff ...   # USBPcap 72 (wired),    2 -> 1 mm
+//	06 05 seq 01 <checksum> 02 ff ...   # USBPcap 73 (wired),    1 -> 2 mm
 //
-// The checksum byte is inserted at wire index 4 (after sub) and includes the
-// 0xFF padding, so the captured checksums 0x0c and 0x0e are easy to mistake
-// for a second payload byte. They are not payload. Only 1 mm and 2 mm appear
-// in the captures; no other value is accepted.
+// The wired and receiver captures use the same command layout; only the
+// sequence, checksum and selected value change. The checksum byte is inserted
+// at wire index 4 (after sub) and includes the 0xFF padding, so the captured
+// checksum bytes are easy to mistake for a second payload byte. They are not
+// payload. Only 1 mm and 2 mm appear in the captures; no other value is
+// accepted.
 var lodPresets = []struct {
 	mm    int
 	value byte
@@ -110,6 +114,19 @@ func LODValue(mm int) (byte, bool) {
 	for _, p := range lodPresets {
 		if p.mm == mm {
 			return p.value, true
+		}
+	}
+	return 0, false
+}
+
+// DecodeLOD maps a command-5 value byte (also the byte stored in the wired
+// settings flash at 0x76) back to millimetres. Only the values observed in
+// USBPcap 70-73 are accepted; anything else is unknown rather than silently
+// defaulted.
+func DecodeLOD(value byte) (int, bool) {
+	for _, p := range lodPresets {
+		if p.value == value {
+			return p.mm, true
 		}
 	}
 	return 0, false
