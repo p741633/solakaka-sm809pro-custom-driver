@@ -445,66 +445,6 @@ func TestHardwarePowerAndSensorRoundTrip(t *testing.T) {
 	})
 }
 
-// USBPcap 70 and 71 captured the vendor application's command 5 through the
-// 2.4 GHz receiver, and USBPcap 72 and 73 captured the same command on the
-// wired mouse. This opt-in wired test sends that production encoding and
-// checks that the firmware accepts it and stores the value at flash offset
-// 0x76.
-func TestHardwareLODRoundTrip(t *testing.T) {
-	mgr, ctx, cancel, st := hardwareManager(t)
-	defer cancel()
-	seq := newHardwareSeq()
-	mem, err := mgr.ReadMemory(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	decoded, err := sm809pro.DecodeMouse(*mem, st.Sensor)
-	if err != nil {
-		t.Fatal(err)
-	}
-	original := decoded.Config.Performance.LOD
-	target := 1
-	if original == 1 {
-		target = 2
-	}
-	apply := func(lod int) {
-		t.Helper()
-		cfg := decoded.Config.Clone()
-		cfg.Performance.LOD = lod
-		pkts, err := sm809pro.BuildGroup(sm809pro.GroupLOD, cfg, st.Sensor, seq.next)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, res, err := mgr.ApplyGroups(ctx, []CommandGroup{{Key: sm809pro.GroupLOD, Packets: pkts}}); err != nil {
-			t.Fatalf("apply LOD: %v", err)
-		} else if len(res.CompletedGroups) != 1 || res.CompletedGroups[0] != sm809pro.GroupLOD {
-			t.Fatalf("completed groups = %v", res.CompletedGroups)
-		}
-	}
-	restoreNeeded := true
-	defer func() {
-		if restoreNeeded {
-			rctx, rcancel := context.WithTimeout(context.Background(), 60*time.Second)
-			defer rcancel()
-			cfg := decoded.Config.Clone()
-			cfg.Performance.LOD = original
-			pkts, err := sm809pro.BuildGroup(sm809pro.GroupLOD, cfg, st.Sensor, seq.next)
-			if err != nil {
-				t.Logf("restore LOD build failed: %v", err)
-				return
-			}
-			if _, _, err := mgr.ApplyGroups(rctx, []CommandGroup{{Key: sm809pro.GroupLOD, Packets: pkts}}); err != nil {
-				t.Logf("restore LOD apply failed: %v", err)
-			}
-		}
-	}()
-	apply(target)
-	waitConfigBytes(t, mgr, ctx, 0x76, []byte{byte(target)})
-	apply(original)
-	restoreNeeded = false
-	waitConfigBytes(t, mgr, ctx, 0x76, []byte{byte(original)})
-}
-
 func readHardwareIAP(t *testing.T, mgr *Manager, ctx context.Context, addr uint32, n int) []byte {
 	t.Helper()
 	d, err := mgr.selectedDevice()

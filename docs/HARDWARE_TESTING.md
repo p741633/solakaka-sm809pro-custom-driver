@@ -13,9 +13,9 @@ SOLAKAKA SM809 Pro connected by USB:
 
 Physical verification of the wireless dongle and Bluetooth was **not**
 available. The receiver's protocol is covered by USBPcap 67–71, but no write
-through it has been exercised by this application on hardware. The same LOD
-command on the wired mouse is covered by USBPcap 72 and 73. Bluetooth
-configuration is out of scope and is not tested. The status is
+through it has been exercised by this application on hardware. Bluetooth
+configuration is out of scope and is not tested. LOD height is not implemented
+or exposed by this application. The status is
 documented in
 [FEATURE_SUPPORT.md](FEATURE_SUPPORT.md).
 
@@ -63,7 +63,6 @@ is connected. They require a verified, ready device.
 | `TestHardwareLightingRoundTrip` | Mode 15, colour `#112233`, brightness/speed `0x42` | Command 6, live mode, flash bytes `0x7F–0x83` | Original colour (via mode 15) and original mode |
 | `TestHardwareDPIRoundTrip` | DPI stage 2 to 800 DPI | X and Y packets, flash bytes for both tables | Original stage |
 | `TestHardwarePowerAndSensorRoundTrip` | Sleep 10, wake off, light-off off; angle on, motion off, ripple on | Flash bytes at `0x7A`, `0x85`, `0x86`, `0x77–0x79` | Original values |
-| `TestHardwareLODRoundTrip` | LOD 1 instead of 2 | Command 5 and the flash byte at `0x76` | Original LOD |
 | `TestHardwareMacroRoundTrip` | Macro on button 1, then erase | 2 key packets + command 17 + command 16; button code `144,0x11,0`; event bytes read back at `0x7D000`; erase to `FF` | Original button 1 and an erased macro area |
 
 The macro test skips if the mouse already contains firmware macros, because it
@@ -71,7 +70,7 @@ erases the macro area. Back up any macros before using it on a different mouse.
 
 ### Result (2026-12-17)
 
-All seven tests passed on the wired `04f3:809e`:
+All six tests passed on the wired `04f3:809e`:
 
 ```text
 --- PASS: TestHardwarePollingRoundTrip (0.96s)
@@ -79,20 +78,20 @@ All seven tests passed on the wired `04f3:809e`:
 --- PASS: TestHardwareLightingRoundTrip (1.71s)
 --- PASS: TestHardwareDPIRoundTrip (2.15s)
 --- PASS: TestHardwarePowerAndSensorRoundTrip (2.45s)
---- PASS: TestHardwareLODRoundTrip (1.37s)
 --- PASS: TestHardwareMacroRoundTrip (2.70s)
 ```
 
 The tests restored the original configuration. The polling, key, lighting,
-DPI, power, sensor and LOD values were read back from flash after the write
+DPI, power and sensor values were read back from flash after the write
 and compared. The macro test read the uploaded event bytes back from the macro
 slot and then confirmed the erase.
 
 Earlier in the same session the flash layout was mapped with reversible
 manual writes and reads (polling `0x75`, keys, DPI X/Y, lighting RGB/mode/
 brightness-speed, wake `0x85`, light-off `0x86`, sensor options `0x77–0x79`,
-sleep `0x7A`, LOD `0x76`). Those observations are the basis of the offsets in
-[USB_PROTOCOL.md](USB_PROTOCOL.md).
+power down `0x7A`). Those observations are the basis of the offsets in
+[USB_PROTOCOL.md](USB_PROTOCOL.md). The historical vendor LOD byte at `0x76` is
+not read or written by this build.
 
 ## Offline regression tests
 
@@ -107,12 +106,10 @@ go vet ./...
 byte with the 74 Windows captures (69 wired, 5 receiver), validates every
 captured checksum and acknowledgement, parses every captured input report 4,
 checks the 18-button order on all 17 key captures, checks the receiver
-identity/descriptor and its DPI/polling/LOD/lighting writes, confirms the LOD
-value and checksum placement from captures 70–73 on both connection modes,
-and checks that commands 9, 10, 16 and 17 are absent from the captures. It
-also checks that the receiver captures contain no keys, DPI-colour, power,
-sensor, reset or macro commands, and that the wired LOD captures contain no
-status or HID read request. The acknowledgement parser rejects responses with
+identity/descriptor and its DPI/polling/lighting writes, and checks that
+commands 9, 10, 16 and 17 are absent from the captures. It also checks that
+the receiver captures contain no keys, DPI-colour, power, sensor, reset or
+macro commands. The acknowledgement parser rejects responses with
 the wrong report ID, length or payload. `internal/sm809pro/memory_test.go` decodes the real flash dump
 and the reference macro slot. The `web` package tests ensure the production UI
 does not expose protocol diagnostics or reverse-engineering notes.
@@ -136,8 +133,8 @@ mouse:
 6. Persistence after unplug/reconnect and after a host restart.
 7. The 2.4 GHz receiver: status, link, write acknowledgement and persistence
    for every shared group, especially the groups without receiver captures,
-   and a flash read-back after the captured LOD and reset writes if a wired
-   read-back path can be arranged.
+   and a flash read-back after the captured reset write if a wired read-back
+   path can be arranged.
 
 Bluetooth customization is deliberately not tested.
 

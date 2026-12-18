@@ -20,7 +20,6 @@ const (
 	cfgDPIY       = 0x4D
 	cfgColors     = 0x5D
 	cfgPoll       = 0x75
-	cfgLOD        = 0x76
 	cfgSensor     = 0x77
 	cfgSleep      = 0x7A
 	cfgDebounce   = 0x7B
@@ -274,19 +273,13 @@ func DecodeMouse(mem MouseMemory, sensorType int) (DecodedMouse, error) {
 	if hz, ok := PollingCodeToHz(int(c[cfgPoll])); ok {
 		pc.Performance.PollingRateHz = hz
 	}
-	if lod, ok := DecodeLOD(c[cfgLOD]); ok {
-		pc.Performance.LOD = lod
-	} else {
-		return DecodedMouse{}, fmt.Errorf(
-			"stored lift-off distance byte 0x%02x at flash offset 0x%02x has no confirmed command-5 mapping; supported values are %v mm",
-			c[cfgLOD], cfgLOD, SupportedLODValues())
-	}
 	pc.Performance.AngleSnap = c[cfgSensor] == 1
 	pc.Performance.MotionSync = c[cfgSensor+1] == 1
 	pc.Performance.Ripple = c[cfgSensor+2] == 1
-	if c[cfgSleep] >= 1 && c[cfgSleep] <= 20 {
-		pc.Performance.SleepMinutes = int(c[cfgSleep])
-	}
+	// Older firmware or profiles may store a minute count that this build no
+	// longer offers. Read-back maps it to the closest supported interval instead
+	// of displaying an unsupported value or failing the whole read.
+	pc.Performance.SleepMinutes = NormalizeSleepMinutes(int(c[cfgSleep]))
 	pc.Performance.MoveWakeup = c[cfgWake] == 1
 	pc.Performance.MoveLightOff = c[cfgLightOff] == 1
 	if ValidLightingMode(int(c[cfgLight])) {

@@ -81,6 +81,29 @@ func TestEmbeddedUIHasNoProtocolDiagnostics(t *testing.T) {
 	}
 }
 
+// The removed LOD control must not remain anywhere in the production UI. The
+// power-down interval is a fixed dropdown sourced from the server, never a
+// free-form input.
+func TestEmbeddedUIPowerDownIsADropdownAndHasNoLODControl(t *testing.T) {
+	app := string(mustFile(t, "app.js"))
+	for _, forbidden := range []string{
+		`id="lod"`, "Lift-off distance", "lift-off distance", "draft.performance.lod",
+		`id="sleepMin"`, "type=\"number\" id=\"sleepMin\"",
+	} {
+		if strings.Contains(app, forbidden) {
+			t.Errorf("embedded UI still contains a removed control (%q)", forbidden)
+		}
+	}
+	for _, required := range []string{
+		`<span>Power down time</span><select id="powerDown">`,
+		"sleepOptions", "performanceDefaults.sleepMinutes", "draft.performance.sleepMinutes",
+	} {
+		if !strings.Contains(app, required) {
+			t.Errorf("embedded UI is missing the power-down dropdown wiring (%q)", required)
+		}
+	}
+}
+
 func mustFile(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := Files.ReadFile(name)

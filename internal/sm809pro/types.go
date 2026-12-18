@@ -123,13 +123,69 @@ type DPI struct {
 type PerformanceConfig struct {
 	DPI           DPI  `json:"dpi"`
 	PollingRateHz int  `json:"pollingRate"`
-	LOD           int  `json:"lod"`
 	SleepMinutes  int  `json:"sleepMinutes"`
 	MoveWakeup    bool `json:"moveWakeup"`
 	MoveLightOff  bool `json:"moveLightOff"`
 	AngleSnap     bool `json:"angleSnap"`
 	MotionSync    bool `json:"motionSync"`
 	Ripple        bool `json:"ripple"`
+}
+
+// DefaultSleepMinutes is the factory power-down (sleep) interval. The vendor
+// status and flash read-back report 20 minutes.
+const DefaultSleepMinutes = 20
+
+// supportedSleepMinutes is the complete set of power-down intervals exposed by
+// this application, in the order shown by the UI. The firmware stores the
+// selected interval directly as a minute count in command 7; the values are
+// not an enumeration (USBPcap 35-41 map 10, 8, 5, 4, 3, 2 and 1 minutes to the
+// same byte values, and capture 02 writes 20).
+var supportedSleepMinutes = [...]int{20, 10, 8, 5, 4, 3, 2, 1}
+
+// SupportedSleepMinutes returns the power-down intervals supported by this
+// build, in the order presented by the UI. The result is a copy.
+func SupportedSleepMinutes() []int {
+	return append([]int(nil), supportedSleepMinutes[:]...)
+}
+
+// ValidSleepMinutes reports whether minutes is one of the captured power-down
+// intervals.
+func ValidSleepMinutes(minutes int) bool {
+	for _, option := range supportedSleepMinutes {
+		if option == minutes {
+			return true
+		}
+	}
+	return false
+}
+
+// NormalizeSleepMinutes maps a stored or imported interval outside the
+// supported set to the closest supported option. Ties prefer the longer
+// interval, and non-positive values use the factory default. It is used only
+// for migration; new writes must pass ValidSleepMinutes.
+func NormalizeSleepMinutes(minutes int) int {
+	if ValidSleepMinutes(minutes) {
+		return minutes
+	}
+	if minutes <= 0 {
+		return DefaultSleepMinutes
+	}
+	best := supportedSleepMinutes[0]
+	bestDistance := absInt(minutes - best)
+	for _, option := range supportedSleepMinutes[1:] {
+		distance := absInt(minutes - option)
+		if distance < bestDistance {
+			best, bestDistance = option, distance
+		}
+	}
+	return best
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // LightingConfig is command 6's state. The Windows application sends a fixed
@@ -222,8 +278,7 @@ func DefaultPerformanceConfig(sensorType int) PerformanceConfig {
 		// The factory status report after command 15 reported polling code 2
 		// (500 Hz) and lighting-off-while-moving enabled.
 		PollingRateHz: 500,
-		LOD:           2,
-		SleepMinutes:  20,
+		SleepMinutes:  DefaultSleepMinutes,
 		MoveWakeup:    true,
 		MoveLightOff:  true,
 		AngleSnap:     false,
@@ -467,11 +522,8 @@ func validatePerformanceBasic(p PerformanceConfig) error {
 	if _, ok := PollingHzToCode(p.PollingRateHz); !ok {
 		return fmt.Errorf("polling rate %d Hz is not supported by the protocol", p.PollingRateHz)
 	}
-	if !ValidLOD(p.LOD) {
-		return fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding; supported values are %v", p.LOD, SupportedLODValues())
-	}
-	if p.SleepMinutes < 1 || p.SleepMinutes > 20 {
-		return errors.New("sleep time must be 1..20 minutes")
+	if !ValidSleepMinutes(p.SleepMinutes) {
+		return fmt.Errorf("power down time %d minutes is not one of the supported options %v", p.SleepMinutes, SupportedSleepMinutes())
 	}
 	return nil
 }

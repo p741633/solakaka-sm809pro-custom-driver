@@ -33,13 +33,13 @@ func Capabilities() []Capability {
 			Feature: "Wired 04f3:809e protocol (Windows-application captures)", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedWired,
-			Note:   "69 wired USBPcap files containing 94 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options, the command-5 lift-off distance write (72/73) and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
+			Note:   "69 wired USBPcap files containing 94 report-6 SET_REPORT writes were decoded. The captures define the 18-button key layout, DPI, polling, lighting (modes 0-7 and 15 plus RGB), power, sensor options and the input-report-4 status stream. Every captured checksum matches the production encoder; the hardware tests read the flash back after each write.",
 		},
 		{
 			Feature: "2.4 GHz 04f3:809f", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: false,
 			Status: CapCapturedWireless,
-			Note:   "USBPcap 67-71 contain the 04f3:809f receiver. They show the same 32-byte feature-report-6 SET_REPORT, the same checksum and sequence, the same GET_REPORT(6) acknowledgement and the same input-report-4 status as the wired mouse. The receiver was configured for DPI (command 2, X and Y), polling (command 4), lift-off distance (command 5) and lighting (command 6), and its status changed after the polling and lighting writes. No receiver capture shows keys, macros, DPI colours, power, sensor or reset writes. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
+			Note:   "USBPcap 67-71 contain the 04f3:809f receiver. They show the same 32-byte feature-report-6 SET_REPORT, the same checksum and sequence, the same GET_REPORT(6) acknowledgement and the same input-report-4 status as the wired mouse. The receiver was configured for DPI (command 2, X and Y), polling (command 4) and lighting (command 6), and its status changed after the polling and lighting writes. No receiver capture shows keys, macros, DPI colours, power, sensor or reset writes. Memory read is disabled over the dongle because the dongle itself answers the IAP channel.",
 		},
 		{
 			Feature: "2.4 GHz shared groups without receiver capture", GUI: true,
@@ -93,13 +93,7 @@ func Capabilities() []Capability {
 			Feature: "Power, wake and sensor options", GUI: true,
 			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
 			Status: CapVerifiedStored,
-			Note:   "Sleep time, wake on movement, lighting-off-while-moving, angle snap, motion sync and ripple match the captures byte for byte. A hardware round-trip stored and restored them.",
-		},
-		{
-			Feature: "Lift-off distance (LOD)", GUI: true,
-			ProtocolIdentified: true, Implemented: true, HardwareVerified: true,
-			Status: CapVerifiedStored,
-			Note:   "USBPcap 70-73 show the vendor application changing 2 mm to 1 mm and back through the 04f3:809f receiver (70/71) and the wired 04f3:809e mouse (72/73). Both use one command-5 feature-report-6 write and the standard GET_REPORT(6) acknowledgement. The captured body is 0x01 for 1 mm and 0x02 for 2 mm, padded with 0xFF; only these two values are supported. No status field carries LOD and no capture contains a LOD read request. On wired USB the stored value is read from flash offset 0x76 through the IAP path; the receiver cannot read the settings flash, so LOD is write-only there. The 2.4 GHz write is capture-verified but not hardware-tested.",
+			Note:   "The power down (sleep) interval, wake on movement, lighting-off-while-moving, angle snap, motion sync and ripple match the captures byte for byte. The power down dropdown offers exactly the intervals captured from the vendor application: 20, 10, 8, 5, 4, 3, 2 and 1 minutes. A hardware round-trip stored and restored them.",
 		},
 		{
 			Feature: "Battery and connection status", GUI: true,

@@ -109,7 +109,7 @@ func TestParseCommandAckRejectsUnexpectedResponses(t *testing.T) {
 }
 
 func TestSendCommandRejectsMalformedAcknowledgement(t *testing.T) {
-	pkt := EncodeLOD(1, func() byte { return 5 })
+	pkt := EncodeReset(func() byte { return 5 })
 	ft := &fakeTransport{replies: [][]byte{{CommandReportID, 1}, {CommandReportID, 1}, {CommandReportID, 1}}}
 	err := SendCommandTimed(context.Background(), ft, pkt, 0, 0, 0, 3)
 	if !errors.Is(err, ErrNoAck) {

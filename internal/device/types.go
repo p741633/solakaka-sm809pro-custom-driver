@@ -152,7 +152,7 @@ type ModeCapability struct {
 	// VerifiedGroups lists command groups with direct capture or hardware
 	// evidence on this mode. The booleans above report the shared code path;
 	// these lists are the confidence boundary. In particular the 2.4 GHz
-	// receiver has USBPcap evidence for DPI, polling, LOD and lighting only.
+	// receiver has USBPcap evidence for DPI, polling and lighting only.
 	VerifiedGroups   []string `json:"verifiedGroups"`
 	UnverifiedGroups []string `json:"unverifiedGroups"`
 }

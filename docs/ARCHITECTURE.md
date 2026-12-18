@@ -161,8 +161,8 @@ transport is used; the old application's USBFS helper was removed.
 - `sender.go` — the feature-report-6 send/acknowledge/retry loop and the
   strict captured 32-byte acknowledgement validator;
 - `evidence.go` — per-mode evidence boundary: wired groups are hardware
-  verified (the wired LOD command is also captured in 72/73), the 2.4 GHz
-  receiver has USBPcap evidence for DPI, polling, LOD and lighting, and the
+  verified, the 2.4 GHz receiver has USBPcap evidence for DPI, polling and
+  lighting, and the
   remaining shared groups are reported as unverified;
 - `actions.go` and `types.go` — button/task catalog, labels, defaults,
   validation and profile configuration types.
@@ -175,8 +175,9 @@ truncates to 31 payload bytes. The receiver captures also confirm the target
 identity, the two-interface configuration descriptor, the feature-6
 acknowledgement and the input-report-4 status changes. The old
 `testdata/ref.json` reference fixtures are retained only for the macro
-encoders that the Windows captures do not exercise; captures 70–73 supersede
-the LOD fixture.
+encoders that the Windows captures do not exercise. Historical vendor
+command-5 captures 70–73 are retained as evidence but have no production
+encoder or UI path.
 
 The 2.4 GHz receiver (04f3:809f) uses the same wire format and therefore the
 same transport, encoder and sender path. It has no separate initialization
@@ -270,7 +271,8 @@ profile.
 
 `internal/store`:
 
-- atomic `store.json` with schema version 1;
+- atomic `store.json` with schema version 3 and migrations from schemas 1 and
+  2;
 - one local `Profile` with buttons, macros, performance and lighting;
 - create/rename/duplicate/delete/reset/export/import/activate;
 - backups with pruning (30 full-store backups);

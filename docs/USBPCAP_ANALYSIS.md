@@ -13,6 +13,12 @@ The captures are bus-wide: they include enumeration and traffic from unrelated
 USB devices. Every conclusion below is based on frames filtered to the target
 device (its device descriptor and address) in that capture.
 
+> **Implementation boundary:** captures 70–73 record the vendor application
+> writing command 5 (lift-off distance). This application does not implement or
+> expose LOD height; those captures are retained as historical protocol
+> evidence. No current encoder, decoder, command group, profile field or UI
+> control uses command 5.
+
 The wired target is:
 
 - VID:PID `04f3:809e`, `bcdDevice` `0x0109`, product string `SM809Pro`.
@@ -110,7 +116,7 @@ acknowledgements and 147 status reports. Receiver totals are 5 captures,
 | 2 (DPI) | 20 |
 | 3 (DPI colours) | 4 |
 | 4 (polling) | 5 |
-| 5 (LOD) | 4 |
+| 5 (historical vendor LOD write; not implemented) | 4 |
 | 6 (lighting) | 14 |
 | 7 (power) | 11 |
 | 8 (sensor) | 7 |
@@ -120,6 +126,8 @@ Receiver-only distribution: command 2 (2 packets), 4 (1), 5 (2) and 6 (2).
 Command 5 appears on both connection modes (two wired writes in 72/73 and two
 receiver writes in 70/71). Commands 1, 3, 7, 8 and 15 appear only on the wired
 mouse. Commands 9, 10, 16 and 17 do not occur in the supplied captures.
+Command 5 is historical evidence only and is not part of this application's
+implemented command set.
 
 ## Sequence numbers
 
@@ -206,11 +214,11 @@ and 71 follow the earlier polling and lighting changes and report polling code
 1 (1000 Hz) and lighting mode 1; both still report link 1, battery 100%,
 charge 0 and sensor `0x11`.
 
-The wired LOD captures 72 and 73 contain no input report 4 at all. Their only
-interrupt-IN traffic is interface 0 (endpoint `0x81`) mouse data with report
-IDs `0x00` and `0x01`; there is no status record and no feature-report read
-other than the `GET_REPORT(6)` acknowledgement. The application therefore does
-not expect a status change after a wired LOD write.
+The historical wired command-5 captures 72 and 73 contain no input report 4 at
+all. Their only interrupt-IN traffic is interface 0 (endpoint `0x81`) mouse
+data with report IDs `0x00` and `0x01`; there is no status record and no
+feature-report read other than the `GET_REPORT(6)` acknowledgement. This build
+does not send command 5.
 
 The status-after-reset frames show the factory state used by the application:
 polling code 2 (500 Hz), lighting mode 2, active DPI stage 1 zero-based, full
@@ -246,14 +254,21 @@ production encoder. The second report contains nine actions; the old
 web-driver's seven actions plus six `FF` padding bytes would have destroyed
 buttons 17 and 18.
 
-## Lift-off distance captures in detail
+## Historical lift-off distance captures (not implemented)
 
 Captures 70 and 71 were taken on the `04f3:809f` receiver; captures 72 and 73
 were taken on the wired `04f3:809e` mouse. Each contains exactly one report-6
 write and its `GET_REPORT(6)` acknowledgement. No other HID class or vendor
-control request appears, so changing LOD needs no initialization, handshake or
-additional feature report. The receiver captures contain one input-report-4
-status each; the wired captures contain no status at all.
+control request appears in those files. The receiver captures contain one
+input-report-4 status each; the wired captures contain no status at all.
+
+These files show that the **vendor application** used command 5 on this
+hardware. This Linux application does not implement or expose LOD height; the
+captures are retained as historical evidence only. No command-5 encoder,
+decoder, command group, profile field, UI control or hardware test exists in
+this build.
+
+The raw reported traffic is:
 
 | Capture | Target | Operation | Command-5 data after `sub=1` | Wire checksum | Status record |
 |---|---|---|---|---|---|
@@ -262,8 +277,6 @@ status each; the wired captures contain no status at all.
 | 72 | wired | 2 mm → 1 mm | `01` | `fe` | none |
 | 73 | wired | 1 mm → 2 mm | `02` | `00` | none |
 
-The four complete wires are:
-
 ```text
 06 05 19 01 0c 01 ff ff ... ff   # capture 70, receiver, 2 -> 1 mm, seq 0x19
 06 05 1a 01 0e 02 ff ff ... ff   # capture 71, receiver, 1 -> 2 mm, seq 0x1a
@@ -271,28 +284,10 @@ The four complete wires are:
 06 05 0c 01 00 02 ff ff ... ff   # capture 73, wired,    1 -> 2 mm, seq 0x0c
 ```
 
-The checksum is at report offset 4, after the `sub=1` byte, and is computed
-over the report ID (`06`), the command, sequence and `sub` bytes, the LOD
-value and all `FF` padding. That makes the checksum bytes `0c`, `0e`, `fe` and
-`00` look like a second payload byte if the checksum position is misread. They
-are not payload. The LOD value itself is a single byte: `01` for 1 mm and `02`
-for 2 mm. The wired and receiver wires differ only in the rolling sequence
-(and therefore the checksum); command `05`, `sub=01`, the value byte and the
-`FF` padding are identical. This is the same four-byte prefix and `FF` padding
-as the web-driver reference, so the production encoder required no change; the
-captures supply wired-path evidence and confirm the two values on both modes.
-
-No status field carries LOD, and no capture contains a command-5 read or a
-feature-report read other than the standard acknowledgement. The wired
-captures 72 and 73 still contain no IAP read, so the flash byte after the
-wired LOD write is not directly observed in these captures. On the wired mouse
-the flash byte at `0x76` is the LOD value; the application reads that byte
-through the read-only IAP path and decodes it with the same 1/2 mapping. A
-separate hardware round-trip of the same encoder changed that byte 2 → 1 → 2
-on the wired mouse. The receiver has no captured read path and the application
-refuses its IAP channel, so LOD is write-only over 2.4 GHz. The new wired
-observation is capture-verified; the receiver write remains capture-verified
-without a receiver hardware test.
+The checksum at report offset 4 is inserted after `sub=1`; the `0c`, `0e`, `fe`
+and `00` bytes must not be mistaken for a second payload byte. No status field
+in these captures carries LOD and no command-5 read was captured. These details
+are recorded only so the historical files remain interpretable.
 
 ## Reset captures in detail
 
@@ -322,10 +317,8 @@ default table are the separate evidence for those defaults.
   separately, read-only.
 - No macro operation, profile switching or onboard-profile command.
 - No writes of commands 9, 10, 16 or 17.
-- No LOD read-back or status field on either connection mode. LOD writes are
-  present on both (receiver 70/71 and wired 72/73), but no capture contains a
-  command-5 read request.
-- No read-back of the flash contents after the LOD writes or after reset.
+- No read-back of the flash contents after the historical command-5 writes or
+  after reset.
 - No 04f3:809d Bluetooth traffic.
 - No receiver writes of commands 1 (keys), 3 (DPI colours), 7 (power), 8
   (sensor), 15 (reset), 16/17 (macros), and no IAP/`0xBF` request through the
@@ -345,7 +338,7 @@ default table are the separate evidence for those defaults.
 | DPI (command 2) | 06–08, 13–18, 67 | `EncodeDPI` | Performance page, profile apply | Byte-exact; wired hardware round-trip; receiver DPI X/Y captured |
 | DPI indicator colours (command 3) | 09–12 | `EncodeDPIColors` | Performance page per-stage colour inputs | Byte-exact; wired hardware read-back; no receiver capture |
 | Polling rate (command 4) | 31–34, 68 | `EncodePollRate` | Performance page | Byte-exact; wired hardware round-trip; receiver captured |
-| LOD height (command 5) | 70–73 | `EncodeLOD`, `LODValue`, `DecodeLOD` | Performance page LOD select, profile apply | Byte-exact on receiver and wired; wired flash read-back at `0x76` and hardware round-trip; receiver captured, not hardware tested |
+| LOD height (command 5) | 70–73 | None; not implemented | None; not exposed | Historical vendor traffic only; this build does not send command 5 |
 | Lighting (command 6) | 19–30, 67, 69 | `EncodeLighting` | Lighting page | Byte-exact; wired hardware storage tested; receiver captured |
 | Sensor options (command 8) | 42–48 | `EncodeSensor` | Performance page | Byte-exact; wired hardware round-trip |
 | Button actions (command 1) | 49–65 | `EncodeKeys` | Keys page | Byte-exact for all 17 reassignments; wired hardware round-trip |
@@ -358,14 +351,7 @@ write gate stays closed.
 
 ## Known uncertainties
 
-- LOD writes over the 2.4 GHz receiver are acknowledged, but no receiver
-  capture contains a flash read. Persistence of the wireless LOD write is
-  therefore not directly proven by the captures; the wired flash read-back and
-  hardware round-trip are separate evidence.
-- The wired LOD captures 72 and 73 also contain no flash read, so wired
-  persistence is established by the separate hardware read-back, not by the
-  capture.
-- Captures 70–73 issue `GET_REPORT(6)` with `wLength=136` while the
+- Historical command-5 captures 70–73 issue `GET_REPORT(6)` with `wLength=136` while the
   completion is the usual 32-byte acknowledgement. The reason is not known.
   The application uses the descriptor-declared 32-byte report and does not
   reproduce the oversized request.
@@ -382,28 +368,23 @@ write gate stays closed.
 ## Confidence
 
 **Confirmed by the captures:** report-6 envelope and checksum; rolling sequence;
-GET_REPORT acknowledgement; commands 1, 2, 3, 4, 5, 6, 7, 8 and 15 on the wired
+GET_REPORT acknowledgement; commands 1, 2, 3, 4, 6, 7, 8 and 15 on the wired
 mouse; the 18-button order and all 17 reassignments; the lighting
 mode/colour layout; status input report 4 field behaviour; the command-15
-reset and its post-reset status; the command-5 LOD write on the wired mouse
-(72/73) and its absence from the status stream.
+reset and its post-reset status. The historical vendor command-5 writes are
+present in 70–73 but are not implemented by this application.
 
 **Confirmed by the receiver captures:** the 04f3:809f receiver uses the same
 feature-report-6 envelope, checksum, sequence, GET_REPORT acknowledgement,
 input-report-4 status and USB interface layout as the wired mouse; commands 2
-(DPI), 4 (polling), 5 (LOD, 1 mm and 2 mm) and 6 (lighting) were written
-through it; the polling and lighting status changed after their writes. The
-receiver itself has no separate bootstrap sequence in these captures.
-
-**Confirmed by comparison of wired and receiver captures:** the command-5 LOD
-wire layout is the same on both paths (command `05`, `sub=01`, value `01`/`02`,
-`FF` padding, checksum at wire offset 4). The only differences are the rolling
-sequence and its checksum, and the presence of a status record only on the
-receiver.
+(DPI), 4 (polling) and 6 (lighting) were written through it; the polling and
+lighting status changed after their writes. The receiver itself has no
+separate bootstrap sequence in these captures. Vendor command-5 writes also
+appear in 70/71 but are historical evidence only.
 
 **Confirmed by captures plus hardware read-back:** flash persistence and the
 0x87-byte configuration layout; control of polling, DPI, buttons, lighting,
-power, sensor and LOD on the wired mouse.
+power and sensor on the wired mouse.
 
 **Strongly inferred:** the semantic names of mouse bits 32/64 and of the
 opaque lighting brightness/speed and direction bytes; the remaining shared
@@ -413,6 +394,6 @@ the 809f receiver.
 **Reference-only:** commands 9, 10, 16/17 (some hardware-tested as noted),
 higher polling codes and sensors other than PAW3311.
 
-**Unsupported:** firmware flashing, IAP writes, lighting zones, cursor movement
-in macros, host-side macro execution and Bluetooth configuration (out of
-scope; no Bluetooth capture exists).
+**Unsupported:** LOD height, firmware flashing, IAP writes, lighting zones,
+cursor movement in macros, host-side macro execution and Bluetooth
+configuration (out of scope; no Bluetooth capture exists).

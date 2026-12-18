@@ -1,9 +1,6 @@
 package sm809pro
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 	identities := SupportedIdentities()
@@ -37,8 +34,8 @@ func TestSupportedIdentitiesAreTheRetained809xGroup(t *testing.T) {
 }
 
 func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
-	if got := VerifiedGroupsForMode(ModeWireless); len(got) != 4 ||
-		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLOD || got[3] != GroupLight {
+	if got := VerifiedGroupsForMode(ModeWireless); len(got) != 3 ||
+		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLight {
 		t.Fatalf("wireless verified groups = %v", got)
 	}
 	for _, group := range []string{GroupKeys, GroupDPIColor, GroupPower, GroupSensor} {
@@ -48,7 +45,6 @@ func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
 	}
 	if GroupEvidenceForMode(ModeWireless, GroupDPI) == "" ||
 		GroupEvidenceForMode(ModeWireless, GroupPoll) == "" ||
-		GroupEvidenceForMode(ModeWireless, GroupLOD) == "" ||
 		GroupEvidenceForMode(ModeWireless, GroupLight) == "" {
 		t.Error("captured wireless group lost its evidence source")
 	}
@@ -57,12 +53,6 @@ func TestModeEvidenceSeparatesWirelessCapturesFromSharedGroups(t *testing.T) {
 	}
 	if got := UnverifiedGroupsForMode(ModeBluetooth); len(got) != len(AllGroups) {
 		t.Errorf("Bluetooth unverified groups = %v", got)
-	}
-	if got := GroupEvidenceForMode(ModeWired, GroupLOD); !strings.Contains(got, "72 and 73") {
-		t.Errorf("wired LOD evidence = %q, want the wired captures 72/73", got)
-	}
-	if got := GroupEvidenceForMode(ModeWireless, GroupLOD); !strings.Contains(got, "70 and 71") {
-		t.Errorf("wireless LOD evidence = %q, want the receiver captures 70/71", got)
 	}
 	// The returned slices must not alias the package-level tables.
 	got := VerifiedGroupsForMode(ModeWireless)

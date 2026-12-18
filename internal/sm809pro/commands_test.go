@@ -63,55 +63,63 @@ func TestProtectedClickedAreLocked(t *testing.T) {
 	}
 }
 
-func TestLODUsesOnlyTheCapturedPresets(t *testing.T) {
-	if got := SupportedLODValues(); len(got) != 2 || got[0] != 1 || got[1] != 2 {
-		t.Fatalf("supported LOD values = %v, want [1 2]", got)
+func TestPowerDownTimeUsesOnlyTheCapturedOptions(t *testing.T) {
+	want := []int{20, 10, 8, 5, 4, 3, 2, 1}
+	got := SupportedSleepMinutes()
+	if len(got) != len(want) {
+		t.Fatalf("supported power down times = %v, want %v", got, want)
 	}
-	for mm, want := range map[int]byte{1: 0x01, 2: 0x02} {
-		if !ValidLOD(mm) {
-			t.Errorf("LOD %d mm is rejected", mm)
-		}
-		got, ok := LODValue(mm)
-		if !ok || got != want {
-			t.Errorf("LOD %d mm value = %#x/%v, want %#x", mm, got, ok, want)
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("supported power down times = %v, want %v", got, want)
 		}
 	}
-	if ValidLOD(3) || ValidLOD(0) || ValidLOD(0x0c) {
-		t.Fatal("an unconfirmed LOD value is accepted")
+	// The returned slice must not alias package state.
+	got[0] = 99
+	if SupportedSleepMinutes()[0] != 20 {
+		t.Fatal("supported power down time slice aliases package state")
 	}
-	if EncodeLOD(3, func() byte { return 9 }) != nil {
-		t.Fatal("EncodeLOD produced a packet for an unconfirmed value")
+	for _, minutes := range want {
+		if !ValidSleepMinutes(minutes) {
+			t.Errorf("power down time %d minutes is rejected", minutes)
+		}
+		pkt := EncodePower(minutes, true, true, func() byte { return 9 })
+		if pkt == nil {
+			t.Fatalf("EncodePower(%d) returned nil", minutes)
+		}
+		if pkt[4] != byte(minutes) {
+			t.Errorf("EncodePower(%d) body byte = %d, want the minute count", minutes, pkt[4])
+		}
+	}
+	for _, minutes := range []int{0, 6, 7, 9, 11, 19, 21, 255} {
+		if ValidSleepMinutes(minutes) {
+			t.Errorf("unsupported power down time %d minutes is accepted", minutes)
+		}
+		if EncodePower(minutes, true, true, func() byte { return 9 }) != nil {
+			t.Errorf("EncodePower encoded unsupported %d minutes", minutes)
+		}
+	}
+	if DefaultSleepMinutes != 20 {
+		t.Fatalf("default power down time = %d, want 20 (factory read-back)", DefaultSleepMinutes)
 	}
 	cfg := DefaultProfileConfig(0x11)
-	cfg.Performance.LOD = 3
-	if _, err := BuildGroup(GroupLOD, cfg, 0x11, func() byte { return 9 }); err == nil {
-		t.Fatal("BuildGroup encoded an unconfirmed LOD value")
+	cfg.Performance.SleepMinutes = 6
+	if _, err := BuildGroup(GroupPower, cfg, 0x11, func() byte { return 9 }); err == nil {
+		t.Fatal("BuildGroup encoded an unsupported power down time")
 	}
 	if err := ValidateLocal(cfg); err == nil {
-		t.Fatal("ValidateLocal accepted an unconfirmed LOD value")
+		t.Fatal("ValidateLocal accepted an unsupported power down time")
 	}
 }
 
-func TestDecodeLODMatchesTheCapturedValueMapping(t *testing.T) {
-	for value, want := range map[byte]int{0x01: 1, 0x02: 2} {
-		got, ok := DecodeLOD(value)
-		if !ok || got != want {
-			t.Errorf("DecodeLOD(%#x) = %d/%v, want %d/mm", value, got, ok, want)
-		}
-	}
-	for _, value := range []byte{0x00, 0x03, 0x0c, 0x0e, 0xff} {
-		if got, ok := DecodeLOD(value); ok {
-			t.Errorf("DecodeLOD(%#x) = %d, want unknown", value, got)
-		}
-	}
-	// The encode and decode tables must be exact inverses.
-	for _, mm := range SupportedLODValues() {
-		value, ok := LODValue(mm)
-		if !ok {
-			t.Fatalf("LODValue(%d) rejected", mm)
-		}
-		if got, ok := DecodeLOD(value); !ok || got != mm {
-			t.Errorf("DecodeLOD(LODValue(%d)) = %d/%v, want %d/true", mm, got, ok, mm)
+func TestNormalizeSleepMinutesMapsLegacyValues(t *testing.T) {
+	for in, want := range map[int]int{
+		20: 20, 10: 10, 8: 8, 5: 5, 4: 4, 3: 3, 2: 2, 1: 1,
+		6: 5, 7: 8, 9: 10, 11: 10, 12: 10, 13: 10, 14: 10, 15: 20,
+		16: 20, 19: 20, 21: 20, 0: 20, -1: 20, 255: 20,
+	} {
+		if got := NormalizeSleepMinutes(in); got != want {
+			t.Errorf("NormalizeSleepMinutes(%d) = %d, want %d", in, got, want)
 		}
 	}
 }

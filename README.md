@@ -31,9 +31,9 @@ firmware.
 
 ## Status and verification
 
-**The physical wired `04f3:809e` mouse was attached to the environment where
-this build and its tests were produced.** The following were exercised on that
-mouse and read back from its flash:
+**The physical wired `04f3:809e` mouse was attached for the 2026-12-17
+hardware-verification session.** The following were exercised on that mouse
+and read back from its flash:
 
 - device detection, live HID descriptors and the compatibility gate;
 - the pushed **input report 4** status stream;
@@ -43,12 +43,13 @@ mouse and read back from its flash:
 - DPI X/Y stage write and read-back;
 - lighting mode 15 and RGB storage;
 - power, wake, lighting-off-while-moving, angle snap, motion sync and ripple;
-- LOD (command 5, 1 mm and 2 mm; the stored byte was read back);
 - a basic firmware macro upload, slot read-back and erase;
 - the read-only wired IAP config read.
 
-The seven opt-in hardware round-trip tests all passed and restored the mouse to
-its original configuration. See
+The six opt-in hardware round-trip tests passed in that session and restored
+the mouse to its original configuration. They were not re-run after the LOD
+removal and power-down dropdown change; the power-down mapping is covered
+by USBPcap 02 and 35–41. See
 [docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md) and
 [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
@@ -57,12 +58,17 @@ environment:** `04f3:809f`. Captures 67–71 show the receiver using the same
 32-byte feature-report-6 command envelope, checksum, sequence and
 `GET_REPORT(6)` acknowledgement as the wired mouse, plus input-report-4 status.
 The receiver was captured applying DPI (command 2, X and Y), polling (command
-4), lift-off distance (command 5, 1 mm and 2 mm) and lighting (command 6);
-its status changed after the polling and lighting writes. Those four groups
-have direct 2.4 GHz capture evidence. Button mapping and macros, DPI colours,
-power/wake, sensor options and factory reset use the same shared encoders but
-have no receiver capture or receiver hardware test, so their 2.4 GHz behaviour
-remains **unverified**.
+4) and lighting (command 6); its status changed after the polling and lighting
+writes. Those three groups have direct 2.4 GHz capture evidence. Button
+mapping and macros, DPI colours, power/wake, sensor options and factory reset
+use the same shared encoders but have no receiver capture or receiver hardware
+test, so their 2.4 GHz behaviour remains **unverified**.
+
+**LOD height is not a feature of this application.** The PAW3311 LOD height
+setting is not exposed here: there is no control, profile field, command group
+or packet encoder for it. USBPcap files 70–73 contain vendor-application
+command-5 writes and are retained as historical protocol evidence only; this
+build does not send command 5.
 
 **Out of scope:** Bluetooth (`04f3:809d`) configuration. The vendor software
 does not support customization over Bluetooth; this application identifies the
@@ -77,7 +83,8 @@ Packet encoders are compared byte-for-byte with the Windows captures
 (`internal/sm809pro/testdata/usbpcap.json`, generated from every file in
 `usbpcap/`). The 74 captures contain 101 report-6 writes with valid checksums
 and 101 successful acknowledgements: 94 on the wired mouse and 7 on the 2.4 GHz
-receiver. The protocol is documented in
+receiver. Four of those writes are historical vendor command-5 traffic that
+this build does not implement. The protocol is documented in
 [docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md) and
 [docs/USBPCAP_ANALYSIS.md](docs/USBPCAP_ANALYSIS.md).
 
@@ -86,7 +93,7 @@ receiver. The protocol is documented in
 | Connection mode | PID | HID transport | Status |
 |---|---|---|---|
 | Wired USB | `04f3:809e` | USB HID raw | Captured and hardware-verified |
-| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling, LOD and lighting captured in 67–71; not hardware-tested |
+| 2.4 GHz Wireless | `04f3:809f` | USB HID raw (dongle) | DPI, polling and lighting captured in 67–69; not hardware-tested |
 | Bluetooth | `04f3:809d` | Bluetooth HID raw | Identified only; configuration is out of scope and the write gate stays closed |
 
 The UI labels are **Wired USB**, **2.4 GHz Wireless** and **Bluetooth**. All
@@ -166,15 +173,12 @@ the 2.4 GHz receiver can be configured.
   reference minimums for other sensors.
 - Hardware polling rates are offered only when the status report's max-rate
   field supports them.
-- Lift-off distance (1 mm or 2 mm), angle snap, motion sync, ripple control, wake on
-  movement, lighting-off-while-moving and sleep time.
-- LOD uses command 5 with the captured 0x01/0x02 value and 0xFF padding.
-  USBPcap 70 and 71 captured the vendor application changing it over the
-  2.4 GHz receiver, and USBPcap 72 and 73 captured the same change on the
-  wired mouse. No status field reports LOD and no capture contains a LOD read;
-  on wired USB the stored value is read from flash offset `0x76` through the
-  IAP path. The stored value was hardware-verified on the wired mouse. The
-  2.4 GHz receiver cannot read the settings flash, so LOD is write-only there.
+- Power down time is a fixed dropdown with exactly the verified options 20, 10,
+  8, 5, 4, 3, 2 and 1 minutes, in that order (default 20). Command 7 carries
+  the selected interval directly as a minute count, not as an enumerated code;
+  USBPcap 02 and 35–41 exercise all eight values. The same command carries wake
+  on movement and lighting-off-while-moving.
+- Angle snap, motion sync and ripple control.
 - Mouse movement speed, scroll speed and double-click speed are KDE pointer
   settings on the host, not mouse firmware.
 
@@ -233,6 +237,8 @@ the 2.4 GHz receiver can be configured.
 
 ## Not exposed
 
+- LOD height. The application has no LOD control, field, command group or
+  packet encoder and never sends command 5.
 - Firmware flashing, bootloader entry and IAP write/erase operations.
 - Hardware lighting-zone writes (command 10).
 - Hidden key-debounce command 9.

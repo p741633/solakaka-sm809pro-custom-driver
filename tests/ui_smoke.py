@@ -239,6 +239,21 @@ def main() -> int:
         driver.click('#pbApply')
         driver.wait("return document.querySelector('#toast').innerText.indexOf('Demo:') >= 0", timeout=20)
 
+        # Performance page: power-down is a fixed dropdown and LOD is gone.
+        driver.click('[data-tab="performance"]')
+        driver.wait("return !!document.querySelector('#powerDown')")
+        sleep_labels = driver.execute(
+            "return Array.from(document.querySelectorAll('#powerDown option')).map(o => o.textContent.trim());"
+        )
+        want_sleep = ["20 minutes", "10 minutes", "8 minutes", "5 minutes",
+                      "4 minutes", "3 minutes", "2 minutes", "1 minute"]
+        if sleep_labels != want_sleep:
+            raise AssertionError(f"power-down options = {sleep_labels}, want {want_sleep}")
+        if driver.execute("return !!document.querySelector('#lod')"):
+            raise AssertionError("the removed LOD control is still rendered")
+        driver.execute("var e=document.querySelector('#powerDown'); e.value='10'; e.dispatchEvent(new Event('change'));")
+        driver.wait("return document.querySelector('#powerDown').value === '10'")
+
         # Device page: normal users see connection status and actions, not
         # protocol diagnostics or reverse-engineering notes.
         driver.click('[data-tab="device"]')
