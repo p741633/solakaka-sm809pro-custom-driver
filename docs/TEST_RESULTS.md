@@ -1,11 +1,12 @@
 # Test and build results
 
-**Date:** 2026-12-17
-**Host:** Arch Linux, x86_64 (kernel 7.3.9)
+**Date:** 2026-12-18
+**Host:** Arch Linux, x86_64 (kernel 7.3.9-1-cachyos)
 **Toolchain:** Go 1.27.5, gcc, GTK 3, WebKitGTK 4.1, Firefox 162.0.1,
 geckodriver 0.37.1
-**Hardware:** a physical SOLAKAKA SM809 Pro (`04f3:809e`, wired) was connected
-for the hardware runs below.
+**Hardware:** no physical SM809 Pro was connected for this validation pass.
+The wired hardware results from the earlier 2026-12-17 session are retained
+below as historical evidence and were not repeated here.
 
 ## Go tests
 
@@ -17,15 +18,15 @@ Result: exit code 0.
 
 ```text
 ?   solakaka-sm809pro/cmd/solakaka-sm809pro  [no test files]
-ok  solakaka-sm809pro/internal/app           0.065s
-ok  solakaka-sm809pro/internal/device        0.022s
+ok  solakaka-sm809pro/internal/app           0.102s
+ok  solakaka-sm809pro/internal/device        0.026s
 ?   solakaka-sm809pro/internal/gui           [no test files]
-ok  solakaka-sm809pro/internal/hidraw        0.027s
-ok  solakaka-sm809pro/internal/platform      0.032s
-ok  solakaka-sm809pro/internal/sm809pro      0.027s
-ok  solakaka-sm809pro/internal/store         0.035s
-ok  solakaka-sm809pro/internal/usb           0.023s
-ok  solakaka-sm809pro/web                    0.017s
+ok  solakaka-sm809pro/internal/hidraw        0.012s
+ok  solakaka-sm809pro/internal/platform      0.025s
+ok  solakaka-sm809pro/internal/sm809pro      0.021s
+ok  solakaka-sm809pro/internal/store         0.026s
+ok  solakaka-sm809pro/internal/usb           0.011s
+ok  solakaka-sm809pro/web                    0.025s
 ```
 
 A race-enabled run also passed:
@@ -42,7 +43,8 @@ The protocol suite now includes:
   report-6 SET requests, all checksums match the production checksum
   function, all 101 acknowledgement reads are `06 01…`, all 159
   input-report-4 records parse, and the command list contains
-  1/2/3/4/5/6/7/8/15 but not 9/10/16/17. Each capture also records the
+  1/2/3/4/5/6/7/8/15 but not 9/10/16/17 (command 5 is historical vendor
+  traffic and has no production encoder). Each capture also records the
   target device descriptor, configuration descriptor, connection mode and a
   summary of every interrupt-IN endpoint/report ID with its count.
 - `TestWirelessCapturesIdentifyTheReceiver` — checks `04f3:809f`, the wireless
@@ -50,26 +52,28 @@ The protocol suite now includes:
   wired mouse and that the wireless mode refuses the wired IAP read.
 - `TestWirelessEncodersMatchCapturedCommands` — byte-for-byte comparisons for
   receiver DPI X/Y (capture 67), the lighting refresh (67), polling (68) and
-  lighting mode 1 (69), plus LOD 1 mm (70) and 2 mm (71).
-- `TestWiredLODCapturesMatchCommandFiveEncoder` — byte-for-byte comparisons
-  for wired LOD 1 mm (72) and 2 mm (73), proof that the wired and receiver
-  wires differ only in sequence/checksum, and that the wired captures contain
-  no status response or other HID read request.
+  lighting mode 1 (69). The removed LOD encoder is intentionally not tested.
 - `TestWirelessCaptureEvidenceScope` and
   `TestWirelessStatusReportsConfirmAppliedChanges` — the receiver captures
-  contain only commands 2, 4, 5 and 6, their acknowledgements are `06 01…`, the
-  status layout matches the wired one and the polling/lighting status fields
-  change after the writes.
+  contain commands 2, 4 and 6 for the implemented groups (two vendor
+  command-5 writes in 70/71 are historical evidence only), their
+  acknowledgements are `06 01…`, the status layout matches the wired one and
+  the polling/lighting status fields change after the writes.
 - `TestEncodersMatchCapturedCommands` — byte-for-byte comparisons for reset,
   DPI X/Y, the 100-DPI minimum, DPI colours, polling, three lighting cases,
-  power (wake and sleep) and sensor options.
+  all eight power-down intervals (captures 02 and 35–41) and sensor options.
 - `TestKeyPacketsMatchEveryButtonCapture` — walks all 17 button captures and
   compares both 9-action packets, verifying the 18-button order and defaults.
 - `TestDecodePhysicalSM809ProConfig` — decodes the real flash dump, checks the
   DPI/lighting/power/sensor/button fields and builds every command group.
-- `TestDecodeMouseRejectsUnknownStoredLOD` and
-  `TestDecodeLODMatchesTheCapturedValueMapping` — the stored LOD byte 1/2 maps
-  to 1/2 mm and any other stored value is rejected rather than defaulted.
+- `TestPowerDownTimeUsesOnlyTheCapturedOptions` and
+  `TestNormalizeSleepMinutesMapsLegacyValues` — exactly the eight dropdown
+  options are accepted, unsupported values are rejected by packet building
+  and validation, the byte is the minute count directly, and legacy profile
+  values map to the closest supported interval.
+- `TestDecodeMouseNormalizesUnsupportedStoredSleep` — flash read-back accepts
+  every supported minute count and normalizes a stored value this build no
+  longer offers.
 - `TestParseCommandAckAcceptsCapturedShape`,
   `TestParseCommandAckRejectsUnexpectedResponses` and
   `TestSendCommandRejectsMalformedAcknowledgement` — the strict 32-byte
@@ -78,22 +82,25 @@ The protocol suite now includes:
 - `TestSchema1ProfileMigratesTo18ButtonsAndCapturedLighting` — verifies that a
   schema-1 16-button profile with lighting mode 9 becomes an 18-button profile
   with mode 15/green, preserving existing buttons.
+- `TestSchema2PowerDownIsNormalizedAndLegacyLODIsDropped` — verifies schema-2
+  migration, normalization of a 6-minute legacy interval to 5 minutes, and
+  that the removed LOD field is no longer serialized.
 - `TestMacroAndUncapturedReferenceCommands` — keeps the reference fixtures for
   the macro encoders that the Windows captures do not exercise.
-- `web` tests — the embedded UI has markers for buttons 1..18 and does not
-  expose protocol diagnostics or reverse-engineering notes.
+- `web` tests — the embedded UI has markers for buttons 1..18, does not expose
+  protocol diagnostics or reverse-engineering notes, renders power down as a
+  server-sourced dropdown, and contains no LOD control.
 
 The old `TestEncodersMatchReference` reference-layout assertions for 16-button
 keys, FF-padded DPI and mode-only lighting were replaced because the Windows
-captures show a different layout. The reference fixture files are retained.
+captures show a different layout. The reference fixture files are retained for
+the macro encoders only.
 
-The USBPcap 72/73 analysis pass added the wired LOD, strict acknowledgement and
-LOD-decoder tests above. Those automated tests ran without hardware access.
-The seven physical round-trip results below are from the earlier wired session
-and were not repeated for this pass; in particular, the tightened
-acknowledgement validator has not yet been exercised on a physical mouse. The
-optional browser smoke test was not run in this pass because geckodriver was
-not available; `node --check web/app.js` passed.
+This validation pass ran without hardware access. The LOD height feature,
+its profile field, command group, encoders, capability row, UI control, tests
+and hardware test were removed. The historical command-5 captures remain in
+`usbpcap/` and the derived fixture but no production code sends command 5.
+The optional browser smoke test was run and passed in mock mode.
 
 ## Hardware tests
 
@@ -102,7 +109,10 @@ SM809PRO_HARDWARE_TEST=1 go test -tags hardware ./internal/device \
   -run TestHardware -v -count=1
 ```
 
-Result: all seven tests passed (2026-12-17).
+This suite was **not run** in the current pass because no physical mouse was
+connected. The earlier 2026-12-17 wired session passed all seven tests that
+existed then; the LOD test was subsequently removed with the feature. The six
+remaining tests are:
 
 ```text
 --- PASS: TestHardwarePollingRoundTrip (0.96s)
@@ -110,9 +120,12 @@ Result: all seven tests passed (2026-12-17).
 --- PASS: TestHardwareLightingRoundTrip (1.71s)
 --- PASS: TestHardwareDPIRoundTrip (2.15s)
 --- PASS: TestHardwarePowerAndSensorRoundTrip (2.45s)
---- PASS: TestHardwareLODRoundTrip (1.37s)
 --- PASS: TestHardwareMacroRoundTrip (2.70s)
 ```
+
+`TestHardwareLODRoundTrip` and its LOD round-trip claim are intentionally
+removed. The remaining six tests have not been re-run after this pass's code
+changes, so they are historical results rather than current verification.
 
 The tests write one setting, wait for the flash, read the flash through the
 wired IAP channel and restore the original value. After the whole suite the
@@ -175,6 +188,9 @@ The updated smoke test checked:
 - macro creation and assignment on button 1 (allowed);
 - the locked primary button;
 - the theme switch, local save and explicit mock Apply;
+- the Performance page power down dropdown with exactly 20, 10, 8, 5, 4, 3, 2
+  and 1 minutes (displayed with the unit), a working selection change, and no
+  LOD control;
 - the Device page showing connection status and **not** exposing protocol
   diagnostics;
 - no document-level horizontal overflow at 820 × 720.
@@ -184,15 +200,15 @@ evidence.
 
 ## Native window and packaging
 
-The native GTK/WebKit window smoke and the Arch package build were not re-run
-in this session. They were previously checked as described in this file's
-history; the current changes are backend/UI text and device-logic changes that
-the Go, capture, hardware and headless-browser tests cover. Rebuild the Arch
-package with `./packaging/build-package.sh` when releasing.
+The native GTK/WebKit window smoke and the Arch package build were not run in
+this validation pass. They were previously checked as described in this file's
+history. Rebuild the Arch package with `./packaging/build-package.sh` when
+releasing.
 
-## Physical hardware results
+## Physical hardware results (historical, 2026-12-17)
 
-The wired `04f3:809e` results are:
+These wired `04f3:809e` results are from the earlier hardware session. They
+were not re-run for this code change:
 
 | Feature | Result |
 |---|---|
@@ -204,15 +220,15 @@ The wired `04f3:809e` results are:
 | DPI X/Y stage write and read-back | Verified |
 | Power, wake, lighting-off-while-moving | Verified (stored/read back) |
 | Angle snap, motion sync, ripple | Verified (stored/read back) |
-| Lift-off distance | Verified on wired hardware (stored/read back); wired and receiver writes captured in 72/73 and 70/71 |
 | Firmware macro upload, read-back and erase | Verified for a basic keyboard macro |
 | Read-only config read and 0x87 layout | Verified |
 
 Not available for hardware testing: the 2.4 GHz dongle, Bluetooth, the visible
 LED output, the physical key/media output, complex macro events and the
-wireless persistence paths. The receiver's command protocol is covered by
-USBPcap 67–71 and the wired LOD command by 72/73, but no receiver write was
-performed by this application. The
+wireless persistence paths. The receiver's command protocol for implemented
+groups is covered by USBPcap 67–69, but no receiver write was performed by
+this application. LOD height is not implemented or exposed; the historical
+vendor command 5 is never sent by this build. The
 factory-reset UI flow is covered by capture and mock/serve tests, not hardware.
 Bluetooth configuration is out of scope. See
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md#what-still-needs-physical-observation).

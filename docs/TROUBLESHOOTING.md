@@ -6,7 +6,7 @@ The application deliberately lists only the supported SM809 Pro identities:
 
 - `04f3:809e`, `04f3:809f`, `04f3:809d` (captured/reported 809x group; wired
   809e is hardware-verified, 2.4 GHz 809f is capture-verified for DPI, polling
-  LOD and lighting, and 809d has no capture and is not configurable).
+  and lighting, and 809d has no capture and is not configurable).
 
 Check the physical IDs and hidraw nodes:
 
@@ -102,10 +102,9 @@ and status probe are the verification evidence.
   mouse paired/online. A link of 0 closes the write gate.
 - `04f3:809f` was captured in USBPcap 67–71. The receiver uses the same
   feature-6 command/acknowledgement and input-report-4 status path as the wired
-  mouse. DPI, polling, LOD and lighting writes were observed through it
-  (LOD in captures 70 and 71). The wired LOD command is captured separately in
-  USBPcap 72 and 73; those captures contain no status record, so the wired
-  value is read from the settings flash and the receiver cannot read it at all.
+  mouse. DPI, polling and lighting writes were observed through it. The
+  historical vendor command-5 captures in 70–73 are not an application
+  feature.
 - Button mapping and macros, DPI colours, power/wake, sensor options and
   factory reset use the same shared encoders but have no receiver capture or
   receiver
@@ -141,6 +140,21 @@ status report with max-rate code `1` exposes 125, 250, 500 and 1000 Hz. A saved
 profile with a rate the current connection does not report is shown as
 unsupported and rejected on apply. Connect the matching mode or choose an
 offered rate.
+
+## Power down time has only eight choices
+
+This is intentional. The dropdown offers exactly 20, 10, 8, 5, 4, 3, 2 and 1
+minutes, the intervals present in the supplied USBPcap evidence. The device
+stores the selected number of minutes directly; it is not an enumerated code
+and arbitrary values are rejected by the backend. A profile imported from an
+older build with another value is migrated to the closest offered interval.
+
+## LOD height is not available
+
+LOD height is not a supported setting of this application. There is no LOD
+control, profile field, command group or packet encoder. USBPcap 70–73 contain
+historical vendor-application command-5 traffic, but this build does not send
+command 5. Do not add or inject an LOD command manually.
 
 ## Apply says “no configuration packet was written”
 

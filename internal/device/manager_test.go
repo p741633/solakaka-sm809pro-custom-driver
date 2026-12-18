@@ -361,16 +361,15 @@ func TestModeCapabilitiesExposeTheWirelessEvidenceBoundary(t *testing.T) {
 	if !ok {
 		t.Fatal("mode capability matrix has no wireless entry")
 	}
-	if len(wireless.VerifiedGroups) != 4 ||
+	if len(wireless.VerifiedGroups) != 3 ||
 		wireless.VerifiedGroups[0] != sm809pro.GroupDPI ||
 		wireless.VerifiedGroups[1] != sm809pro.GroupPoll ||
-		wireless.VerifiedGroups[2] != sm809pro.GroupLOD ||
-		wireless.VerifiedGroups[3] != sm809pro.GroupLight {
+		wireless.VerifiedGroups[2] != sm809pro.GroupLight {
 		t.Fatalf("wireless verified groups = %v", wireless.VerifiedGroups)
 	}
 	for _, unverified := range wireless.UnverifiedGroups {
 		if unverified == sm809pro.GroupDPI || unverified == sm809pro.GroupPoll ||
-			unverified == sm809pro.GroupLOD || unverified == sm809pro.GroupLight {
+			unverified == sm809pro.GroupLight {
 			t.Fatalf("captured wireless group %s listed as unverified", unverified)
 		}
 	}

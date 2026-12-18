@@ -17,6 +17,10 @@ capture inventory is in [USBPCAP_ANALYSIS.md](USBPCAP_ANALYSIS.md).
 and the flash read-back matched; the physical effect (for example the visible
 LED colour) was not observed by software.
 
+The hardware results below are from the 2026-12-17 wired session. The LOD
+removal and power-down dropdown changes were validated with the capture and
+automated tests but were not re-run on physical hardware.
+
 ## Summary
 
 | Feature | Evidence | HW verified | Notes |
@@ -28,8 +32,7 @@ LED colour) was not observed by software.
 | DPI stages, X/Y, active stage | Windows capture | Yes | PAW3311 minimum 100 DPI verified |
 | DPI indicator colours | Windows capture | Yes | Full 8-colour palette |
 | Polling rate | Windows capture | Yes | 125/250/500/1000 captured |
-| Lift-off distance | Windows capture (wired and receiver) + hardware (wired) | Yes (wired) | Command 5 values 1/2 confirmed by USBPcap 70–73; receiver write not hardware-tested |
-| Sleep, wake, lighting off while moving | Windows capture | Yes | 1–20 minutes |
+| Power down time, wake, lighting off while moving | Windows capture | Yes | 20/10/8/5/4/3/2/1 minutes; default 20 |
 | Angle snap, motion sync, ripple | Windows capture | Yes | |
 | Lighting modes 0–7, mode 15 | Windows capture | Yes (stored) | Visible effect not observed by software |
 | Lighting RGB colour | Windows capture | Yes (stored in mode 15) | Effects keep the stored colour |
@@ -84,20 +87,16 @@ LED colour) was not observed by software.
   maximum-rate field gates the offered rates. Higher reference codes
   (2000/4000/8000 Hz) are offered only when the status reports a supporting
   maximum code.
-- **Sleep:** 1–20 minutes (command 7). The Windows captures cover the full
-  range; the factory value is 20.
+- **Power down time:** command 7, exposed as a fixed dropdown with exactly 20,
+  10, 8, 5, 4, 3, 2 and 1 minutes (default 20). The firmware stores the
+  interval directly as a minute count, not as an enumerated code. USBPcap 02
+  supplies the 20-minute value and captures 35–41 exercise 10, 8, 5, 4, 3, 2
+  and 1 minutes. The application rejects values outside this set and migrates
+  older local profiles to the closest supported option.
 - **Wake on movement:** command 7, factory value on.
 - **Lighting off while moving:** command 7, factory value on.
 - **Angle snap, motion sync, ripple control:** command 8; the three captured
   toggles match.
-- **Lift-off distance:** 1 or 2 mm via command 5. USBPcap 70 and 71 captured
-  the vendor application sending `01` for 1 mm and `02` for 2 mm through the
-  2.4 GHz receiver, and USBPcap 72 and 73 captured the same change on the
-  wired mouse. The encoder is unchanged from the reference layout and was
-  verified on the physical wired mouse, where flash offset `0x76` changed and
-  was read back. The receiver write is capture-verified only. No status field
-  carries LOD and no capture contains a LOD read: the wired value is read from
-  flash through the IAP path, and the receiver cannot read that flash.
 - **Key response time/debounce:** command 9 is documented by the reference and
   is not exposed. The app cannot verify safe debounce values on this firmware.
 - **Mouse movement speed, scroll speed, double-click speed:** these are KDE
@@ -138,7 +137,9 @@ LED colour) was not observed by software.
 - **Schema migration:** schema-1 stores with 16 buttons are migrated to 18
   buttons; lighting modes 8/9/10 (the old web-driver red/green/blue aliases)
   are converted to mode 15 with the corresponding colour. Existing local
-  button assignments are preserved.
+  button assignments are preserved. Schema-2 power-down intervals outside the
+  supported set are moved to the closest offered value, and the removed LOD
+  field is dropped on the next save.
 - **Hardware profiles:** no onboard profile create/switch/delete command is
   present in the captures or the reference command table. The mouse's flash
   contains one active configuration.
@@ -177,11 +178,10 @@ LED colour) was not observed by software.
 - **Connection modes:** wired 809e is hardware-verified. The 2.4 GHz 809f
   receiver is captured in USBPcap 67–71: it uses the same feature-report-6
   command/acknowledgement and input-report-4 status layout, and DPI, polling,
-  LOD and lighting writes were observed through it. Other shared groups have
+  and lighting writes were observed through it. Other shared groups have
   no receiver capture or hardware test. Bluetooth 809d is identified only and
   is not configurable; the vendor software does not support Bluetooth
-  customization. Memory read is wired-only. The wired LOD captures 72 and 73
-  confirm the same command-5 layout on the cable and contain no status record.
+  customization. Memory read is wired-only.
 
 ## 2.4 GHz receiver
 
@@ -194,9 +194,8 @@ LED colour) was not observed by software.
   endpoint `0x82`. No receiver-specific initialization, handshake or commit
   command appears in the captures.
 - **Captured writes:** DPI command 2 X and Y (capture 67), polling command 4
-  (capture 68), lighting command 6 twice (captures 67 and 69), and LOD command
-  5 for 1 mm and 2 mm (captures 70 and 71). The status record reflects the new
-  polling code and lighting mode; LOD is not reported in status.
+  (capture 68), and lighting command 6 twice (captures 67 and 69). The status
+  record reflects the new polling code and lighting mode.
 - **Shared but unverified on the receiver:** button mapping and macros, DPI
   colours, power/wake, sensor options and factory reset use the same verified
   encoders
@@ -218,6 +217,10 @@ LED colour) was not observed by software.
 
 ## Not exposed
 
+- LOD height. The PAW3311 LOD height option is not supported by this
+  application; there is no UI control, profile field, command group or packet
+  encoder, and command 5 is never sent. Captures 70–73 record historical
+  vendor-application traffic and are not an application feature.
 - Firmware flashing, bootloader entry, IAP write/erase.
 - Hidden debounce (command 9) and lighting zones (command 10).
 - Cursor movement in macros.
@@ -229,8 +232,7 @@ LED colour) was not observed by software.
 ## Remaining verification and captures
 
 - 2.4 GHz receiver: keys, macros, DPI colours, power, sensor and reset writes,
-  hardware link behaviour, whether the IAP channel appears, and whether the
-  captured LOD write persists in flash.
+  hardware link behaviour and whether the IAP channel appears.
 - Visual LED effect for each lighting mode and colour.
 - Physical output of reassigned keys/media actions and a button-17/18 action.
 - Complex macro events, repeat modes, a delay event and the button-16 slot.

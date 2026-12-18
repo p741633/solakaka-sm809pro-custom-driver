@@ -3,13 +3,15 @@
 ## Current status
 
 The physical wired SOLAKAKA SM809 Pro (`04f3:809e`, `bcdDevice` `0x0109`) was
-connected to the build environment and verified. The verification details are
+connected to the build environment and verified in the 2026-12-17 session. The
+later LOD removal and power-down dropdown changes were not re-tested on
+hardware. The verification details are
 in [HARDWARE_TESTING.md](HARDWARE_TESTING.md). In summary:
 
 - The live compatibility gate verified the real report descriptors and the
   pushed input report 4.
-- Seven opt-in hardware tests passed: polling, button mapping, lighting,
-  DPI, power/sensor, LOD and a basic firmware macro. Each test read the flash
+- Six opt-in hardware tests passed: polling, button mapping, lighting,
+  DPI, power/sensor and a basic firmware macro. Each test read the flash
   back and restored the original value.
 - The read-only IAP channel was used to map and verify the 0x87-byte,
   18-button configuration layout.
@@ -17,16 +19,15 @@ in [HARDWARE_TESTING.md](HARDWARE_TESTING.md). In summary:
 The 2.4 GHz dongle (`04f3:809f`) and Bluetooth (`04f3:809d`) were **not**
 available for hardware testing. The dongle's protocol is covered by USBPcap
 67–71 (same feature-6 command/acknowledgement and input-4 status; DPI, polling,
-LOD and lighting writes), but no write through it was performed by this
+and lighting writes), but no write through it was performed by this
 application and its flash persistence remains unverified. Bluetooth
 configuration is out of scope, has no capture or hardware evidence, and the
 write gate stays closed; it is not part of the hardware verification plan.
 
-The wired LOD writes are now also present in USBPcap 72 and 73. Those captures
-contain no status record and no HID read request; the wired LOD value is read
-only from the settings flash at `0x76`, which the LOD hardware round-trip above
-already exercises. The wireless LOD write remains write-only for this
-application because the receiver cannot read the settings flash.
+**LOD height is not implemented or exposed by this application.** Historical
+vendor command-5 traffic exists in USBPcap 70–73, but this build has no LOD
+control, profile field, command group, encoder or hardware test, and it never
+sends command 5.
 
 ## Before connecting or writing
 
@@ -74,7 +75,7 @@ SM809PRO_HARDWARE_TEST=1 go test -tags hardware ./internal/device \
   -run TestHardware -v -count=1
 ```
 
-The seven tests listed in [HARDWARE_TESTING.md](HARDWARE_TESTING.md) write the
+The six tests listed in [HARDWARE_TESTING.md](HARDWARE_TESTING.md) write the
 mouse, read the flash back and restore the original value. The macro test
 erases the macro area; it skips when the mouse already contains firmware
 macros.
@@ -90,10 +91,8 @@ mouse:
 4. A macro's real key output, repeat modes and a delay event.
 5. Persistence after unplug/reconnect and after a host restart.
 6. The 2.4 GHz dongle: detection, link, status, a write acknowledgement and
-   persistence. Captures 67–71 cover the command path for DPI, polling, LOD
-   and lighting but are not a hardware test of this application. The wired
-   LOD command is now capture-verified in 72/73 and was hardware-tested on the
-   cable; the receiver LOD write still needs its own hardware test.
+   persistence. Captures 67–69 cover the command path for DPI, polling and
+   lighting but are not a hardware test of this application.
 7. The factory-reset UI action: the command is capture-verified, but the new
    Device-page flow has not been exercised on hardware.
 

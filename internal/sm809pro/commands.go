@@ -15,7 +15,6 @@ const (
 	GroupDPI      = "dpi"
 	GroupDPIColor = "dpiColors"
 	GroupPoll     = "poll"
-	GroupLOD      = "lod"
 	GroupPower    = "power"
 	GroupSensor   = "sensor"
 	GroupLight    = "light"
@@ -27,10 +26,10 @@ const (
 
 // AllGroups is the canonical send order. It is also the list used by the
 // "write entire profile" action.
-var AllGroups = []string{GroupKeys, GroupDPI, GroupDPIColor, GroupPoll, GroupLOD, GroupPower, GroupSensor, GroupLight}
+var AllGroups = []string{GroupKeys, GroupDPI, GroupDPIColor, GroupPoll, GroupPower, GroupSensor, GroupLight}
 
 // PerformanceGroups is the group set edited on the Performance page.
-var PerformanceGroups = []string{GroupDPI, GroupDPIColor, GroupPoll, GroupLOD, GroupPower, GroupSensor}
+var PerformanceGroups = []string{GroupDPI, GroupDPIColor, GroupPoll, GroupPower, GroupSensor}
 
 // GroupLabels are UI labels for the command groups.
 var GroupLabels = map[string]string{
@@ -38,7 +37,6 @@ var GroupLabels = map[string]string{
 	GroupDPI:      "DPI stages and active stage",
 	GroupDPIColor: "DPI stage colors",
 	GroupPoll:     "Polling rate",
-	GroupLOD:      "Lift-off distance",
 	GroupPower:    "Power and movement",
 	GroupSensor:   "Sensor options",
 	GroupLight:    "Lighting",
@@ -121,18 +119,9 @@ func BuildGroup(key string, pc ProfileConfig, sensorType int, seq func() byte) (
 			return nil, fmt.Errorf("polling rate %d Hz has no protocol code", pc.Performance.PollingRateHz)
 		}
 		return [][]byte{EncodePollRate(code, seq)}, nil
-	case GroupLOD:
-		if !ValidLOD(pc.Performance.LOD) {
-			return nil, fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding; supported values are %v", pc.Performance.LOD, SupportedLODValues())
-		}
-		packet := EncodeLOD(pc.Performance.LOD, seq)
-		if packet == nil {
-			return nil, fmt.Errorf("lift-off distance %d mm has no captured command-5 encoding", pc.Performance.LOD)
-		}
-		return [][]byte{packet}, nil
 	case GroupPower:
-		if pc.Performance.SleepMinutes < 1 || pc.Performance.SleepMinutes > 20 {
-			return nil, errors.New("sleep time must be 1..20 minutes")
+		if !ValidSleepMinutes(pc.Performance.SleepMinutes) {
+			return nil, fmt.Errorf("power down time %d minutes is not one of the supported options %v", pc.Performance.SleepMinutes, SupportedSleepMinutes())
 		}
 		return [][]byte{EncodePower(pc.Performance.SleepMinutes, pc.Performance.MoveWakeup, pc.Performance.MoveLightOff, seq)}, nil
 	case GroupSensor:

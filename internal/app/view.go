@@ -72,7 +72,7 @@ type AllView struct {
 	PerformanceDefaults sm809pro.PerformanceConfig        `json:"performanceDefaults"`
 	LightingDefaults    sm809pro.LightingConfig           `json:"lightingDefaults"`
 	PollingRates        []int                             `json:"pollingRates"`
-	LODValues           []int                             `json:"lodValues"`
+	SleepOptions        []int                             `json:"sleepOptions"`
 	LightingModes       []sm809pro.LightingModeInfo       `json:"lightingModes"`
 	KeyboardUsages      map[string][]sm809pro.ShortcutDef `json:"keyboardUsages"`
 	GroupLabels         map[string]string                 `json:"groupLabels"`
@@ -111,7 +111,7 @@ type ApplyResult struct {
 	// 809x command path but have no direct capture or hardware evidence on the
 	// selected connection mode. The acknowledgement is still real; the scope
 	// of the evidence is narrower. The 2.4 GHz receiver currently lists every
-	// group except DPI, polling, LOD and lighting.
+	// group except DPI, polling and lighting.
 	UnverifiedGroups []string  `json:"unverifiedGroups,omitempty"`
 	RecordSaved      bool      `json:"recordSaved"`
 	Mock             bool      `json:"mock"`

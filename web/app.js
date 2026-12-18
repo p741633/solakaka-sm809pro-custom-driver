@@ -410,7 +410,7 @@ function discardDraft() {
 
 const PAGE_GROUPS = {
   keys: ['keys'],
-  performance: ['dpi', 'dpiColors', 'poll', 'lod', 'power', 'sensor'],
+  performance: ['dpi', 'dpiColors', 'poll', 'power', 'sensor'],
   lighting: ['light'],
 };
 
@@ -1585,25 +1585,18 @@ function pollingHTML() {
 function sensorSettingsHTML() {
   const p = draft && draft.performance ? draft.performance : null;
   if (!p) return '';
-  const lodValues = (S && Array.isArray(S.lodValues) && S.lodValues.length) ? S.lodValues : [1, 2];
-  const selected = S && S.state && S.state.device ? S.state.device.selected : null;
-  let lodNote = '';
-  if (selected && selected.mode === 'wired') {
-    lodNote = 'The value shown comes from the active local profile. Use Read settings from mouse on the Device page to load the stored LOD from the mouse; the mouse has no LOD status field.';
-  } else if (selected && selected.mode === 'wireless24') {
-    lodNote = 'The value shown comes from the active local profile. The 2.4 GHz receiver accepts LOD writes, but LOD cannot be read back over the dongle, so this value is not a live reading from the mouse.';
-  } else if (selected && selected.mode === 'bluetooth') {
-    lodNote = 'Bluetooth configuration is not supported. Use wired USB or the 2.4 GHz receiver.';
-  }
+  const sleepLabel = minutes => `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const sleepOptions = (S && Array.isArray(S.sleepOptions) && S.sleepOptions.length) ? S.sleepOptions : [];
+  const defaultSleep = Number(S && S.performanceDefaults && S.performanceDefaults.sleepMinutes) || 20;
+  const currentSleep = Number(p.sleepMinutes) || defaultSleep;
+  const sleepKnown = sleepOptions.includes(currentSleep);
+  const sleepOpts = sleepOptions.map(minutes => `<option value="${Number(minutes)}" ${currentSleep === Number(minutes) ? 'selected' : ''}>${sleepLabel(Number(minutes))}</option>`).join('');
+  const unsupportedSleep = sleepKnown ? '' : `<option value="${currentSleep}" selected disabled>${sleepLabel(currentSleep)} (not supported)</option>`;
   return `<section class="panel">
     <div class="panel-head"><div><h2>Sensor &amp; power</h2><p class="hint">These settings are stored on the mouse.</p></div></div>
-    <div class="form-row">
-      <label class="field"><span>Lift-off distance</span><select id="lod">
-        ${lodValues.map(mm => `<option value="${Number(mm)}" ${Number(p.lod) === Number(mm) ? 'selected' : ''}>${Number(mm)} mm</option>`).join('')}
-      </select></label>
-      <label class="field"><span>Sleep after</span><span class="input-row"><input type="number" id="sleepMin" min="1" max="20" value="${Number(p.sleepMinutes) || 20}"><span class="unit">minutes</span></span></label>
-    </div>
-    ${lodNote ? `<p class="hint">${esc(lodNote)}</p>` : ''}
+    <label class="field"><span>Power down time</span><select id="powerDown">${unsupportedSleep}${sleepOpts}</select></label>
+    <p class="hint">Stops the mouse after the selected idle interval. The dropdown offers the intervals captured from the vendor application.</p>
+    ${sleepKnown ? '' : '<div class="alert warn" style="margin-top:10px">The saved profile uses a power down time this build does not support. Choose one of the offered intervals before applying.</div>'}
     <div class="grid-2" style="margin-top:14px">
       <label class="toggle"><input type="checkbox" id="angleSnap" ${p.angleSnap ? 'checked' : ''}><span class="track"></span><span>Angle snap</span></label>
       <label class="toggle"><input type="checkbox" id="motionSync" ${p.motionSync ? 'checked' : ''}><span class="track"></span><span>Motion sync</span></label>
@@ -1682,7 +1675,7 @@ function viewPerformance(v) {
     </div>
     <div class="grid-2">${performanceOSHTML()}<div class="panel"><div class="panel-head"><div><h2>Performance notes</h2></div></div>
       <p class="hint">DPI stages use the sensor's range and step. Indicator colours are separate from the Lighting page.</p>
-      <p class="hint">Lift-off distance is the LOD setting above. Unchanged settings are skipped when applying.</p>
+      <p class="hint">Power down time is limited to the offered intervals. Unchanged settings are skipped when applying.</p>
     </div></div>
     <p class="page-note">Apply sends performance settings only. This does not change the active profile or other settings.</p>
   </div>`;
@@ -1742,8 +1735,12 @@ function bindPerformance(v) {
   bindToggle('ripple', 'ripple');
   bindToggle('moveWakeup', 'moveWakeup');
   bindToggle('moveLightOff', 'moveLightOff');
-  const lod = v.querySelector('#lod'); if (lod) lod.onchange = () => { draft.performance.lod = Number(lod.value); markDirty(false); };
-  const sleep = v.querySelector('#sleepMin'); if (sleep) sleep.onchange = () => { draft.performance.sleepMinutes = Math.max(1, Math.min(20, Math.floor(Number(sleep.value) || 20))); markDirty(false); };
+  const powerDown = v.querySelector('#powerDown'); if (powerDown) powerDown.onchange = () => {
+    const minutes = Number(powerDown.value);
+    if (!Number.isInteger(minutes) || minutes < 1) { renderView(); return; }
+    draft.performance.sleepMinutes = minutes;
+    markDirty(false);
+  };
   const osPanel = v.querySelector('.pointer-panel');
   if (osPanel) {
     const accel = osPanel.querySelector('#osAccel');

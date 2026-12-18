@@ -132,6 +132,48 @@ func TestStartupReadOnlyEndpointsDoNotWrite(t *testing.T) {
 	}
 }
 
+func TestAllViewExposesThePowerDownOptionsAndNoRemovedLODFeature(t *testing.T) {
+	env := newMockEnv(t)
+	rec := env.get("all")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("all status = %d: %s", rec.Code, rec.Body.String())
+	}
+	all := decode[AllView](t, rec)
+	want := []int{20, 10, 8, 5, 4, 3, 2, 1}
+	if len(all.SleepOptions) != len(want) {
+		t.Fatalf("sleep options = %v, want %v", all.SleepOptions, want)
+	}
+	for i := range want {
+		if all.SleepOptions[i] != want[i] {
+			t.Fatalf("sleep options = %v, want %v", all.SleepOptions, want)
+		}
+	}
+	if all.PerformanceDefaults.SleepMinutes != 20 {
+		t.Fatalf("default power down time = %d, want 20", all.PerformanceDefaults.SleepMinutes)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "lodValues") || strings.Contains(body, `"lod"`) {
+		t.Fatalf("all view still exposes a LOD field: %s", body)
+	}
+	if strings.Contains(strings.ToLower(body), "lift-off distance") {
+		t.Fatalf("all view still describes the removed LOD feature: %s", body)
+	}
+
+	// The removed group must be rejected before any backend write.
+	rec = env.post("profile/apply", map[string]any{
+		"id": activeID(env), "acknowledge": true, "groups": []string{"lod"},
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("removed LOD group apply status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode[errorResponse](t, rec); got.Code != "invalid-groups" {
+		t.Fatalf("removed LOD group error code = %q", got.Code)
+	}
+	if len(env.mock.Writes()) != 0 {
+		t.Fatal("a LOD group request reached the backend")
+	}
+}
+
 func TestAPIRequiresToken(t *testing.T) {
 	env := newMockEnv(t)
 	if rec := env.request(http.MethodGet, "state", nil, ""); rec.Code != http.StatusForbidden {
@@ -364,16 +406,6 @@ func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
 	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
 		t.Fatalf("captured wireless lighting group reported unverified: %v", got)
 	}
-	// Lift-off distance is captured on the receiver (USBPcap 70/71) and on
-	// the wired mouse (USBPcap 72/73).
-	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"lod"}})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("wireless LOD apply status = %d: %s", rec.Code, rec.Body.String())
-	}
-	if got := decode[ApplyResult](t, rec).UnverifiedGroups; len(got) != 0 {
-		t.Fatalf("captured wireless LOD group reported unverified: %v", got)
-	}
-
 	// Button mapping is implemented through the shared encoder but has no
 	// receiver capture. The acknowledgement must carry that narrower claim.
 	rec = env.post("profile/apply", map[string]any{"id": id, "acknowledge": true, "groups": []string{"keys"}})
@@ -387,8 +419,8 @@ func TestWirelessApplyReportsGroupsWithoutReceiverEvidence(t *testing.T) {
 	if !strings.Contains(res.Message, "shared 809x path") {
 		t.Fatalf("wireless apply message does not narrow the claim: %q", res.Message)
 	}
-	if stub.applyCalls != 3 {
-		t.Fatalf("wireless backend apply calls = %d, want 3", stub.applyCalls)
+	if stub.applyCalls != 2 {
+		t.Fatalf("wireless backend apply calls = %d, want 2", stub.applyCalls)
 	}
 
 	// The wired identity has direct hardware evidence for the same group.
@@ -423,10 +455,11 @@ func TestCapabilitiesSeparateWirelessCaptureFromHardwareVerification(t *testing.
 		shared.Status != CapUnverifiedPath {
 		t.Fatalf("shared-group capability = %+v", shared)
 	}
-	lod := find("Lift-off distance (LOD)")
-	if !lod.ProtocolIdentified || !lod.Implemented || !lod.HardwareVerified ||
-		lod.Status != CapVerifiedStored {
-		t.Fatalf("LOD capability = %+v", lod)
+	for _, capability := range Capabilities() {
+		if strings.Contains(strings.ToLower(capability.Feature), "lift-off") ||
+			strings.Contains(strings.ToLower(capability.Feature), "lod") {
+			t.Fatalf("removed LOD feature is still exposed as a capability: %+v", capability)
+		}
 	}
 	reset := find("Factory reset (command 15)")
 	if !reset.ProtocolIdentified || !reset.Implemented || !reset.GUI || reset.HardwareVerified {

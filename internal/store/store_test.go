@@ -86,7 +86,67 @@ func TestSchema1ProfileMigratesTo18ButtonsAndCapturedLighting(t *testing.T) {
 	}
 }
 
-func TestSchema2LightingZeroBytesArePreserved(t *testing.T) {
+func TestSchema2PowerDownIsNormalizedAndLegacyLODIsDropped(t *testing.T) {
+	dir := t.TempDir()
+	storePath := filepath.Join(dir, "store.json")
+	backupDir := filepath.Join(dir, "backups")
+	cfg := sm809pro.DefaultProfileConfig(0x11)
+	cfg.Performance.SleepMinutes = 6
+	perf := map[string]any{}
+	perfRaw, err := json.Marshal(cfg.Performance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(perfRaw, &perf); err != nil {
+		t.Fatal(err)
+	}
+	perf["sleepMinutes"] = 6
+	perf["lod"] = 2
+	old := map[string]any{
+		"schemaVersion": 2,
+		"profiles": []any{map[string]any{
+			"id":          "default",
+			"name":        "Default",
+			"buttons":     cfg.Buttons,
+			"performance": perf,
+			"lighting":    cfg.Lighting,
+		}},
+		"settings": Settings{ActiveProfile: "default", Theme: "system", LastSequence: 1},
+	}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(storePath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(storePath, backupDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Snapshot().SchemaVersion; got != SchemaVersion {
+		t.Fatalf("schema = %d, want %d", got, SchemaVersion)
+	}
+	p := s.Snapshot().Profiles[0]
+	if p.Performance.SleepMinutes != 5 {
+		t.Fatalf("legacy 6-minute interval = %d, want nearest option 5", p.Performance.SleepMinutes)
+	}
+	if _, err := s.SaveProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), `"lod"`) {
+		t.Fatalf("saved profile still serializes the removed LOD field: %s", saved)
+	}
+}
+
+func TestLightingZeroBytesArePreserved(t *testing.T) {
 	s, dir := openTestStore(t)
 	p := s.Snapshot().Profiles[0]
 	want := sm809pro.LightingConfig{Mode: 15, Color: "#112233", BrightnessSpeed: 0, Direction: 0}

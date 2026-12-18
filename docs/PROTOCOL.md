@@ -7,7 +7,7 @@ USBPcap files in `usbpcap/` (69 wired, 5 receiver), the live report
 descriptors and hardware read-back. Packet offsets, checksums, commands, the
 status report and the 18-button flash layout are all there. The receiver uses
 the same captured report-6 and input-report-4 layout; its capture evidence
-covers DPI, polling, lift-off distance and lighting.
+covers DPI, polling and lighting.
 
 This file is kept as the entry point for the older reference notes that the
 Windows captures do not cover. It no longer describes the production packet
@@ -33,9 +33,8 @@ captures show a different layout for the physical SM809 Pro:
 
 The production encoders follow the Windows captures. The old fixtures in
 `internal/sm809pro/testdata/ref.json` are retained only for the macro encoders
-that the Windows captures do not exercise (the LOD fixture predates USBPcap
-70–73 and the capture fixture is authoritative); the capture regression
-tests are in `internal/sm809pro/usbpcap_test.go`.
+that the Windows captures do not exercise; the capture regression tests are in
+`internal/sm809pro/usbpcap_test.go`.
 
 ## Reference-only commands
 
@@ -49,14 +48,15 @@ the supplied Windows captures:
 | 16 | Macro data upload | Implemented; basic upload/read-back/erase verified on hardware |
 | 17 | Macro area erase | Implemented; verified on hardware |
 
-Command 5 (lift-off distance) is no longer reference-only: USBPcap 70 and 71
-capture the vendor application sending `[5, seq, 1, lod]` (1 or 2, `FF`
-padding) through the 2.4 GHz receiver, and USBPcap 72 and 73 capture the same
-operation on the wired mouse. The production encoder already matched that
-layout and was verified on the physical wired mouse, including a flash
-read-back of the value at `0x76`. Command 15 (factory reset) is present in the
-Windows captures (`[15, seq, 1, 0xFF]`, zero padding) and is exposed on the
-Device page behind explicit confirmation.
+Command 15 (factory reset) is present in the Windows captures
+(`[15, seq, 1, 0xFF]`, zero padding) and is exposed on the Device page behind
+explicit confirmation.
+
+**Historical command 5 (lift-off distance) is not implemented.** USBPcap 70–73
+record the vendor application sending `[5, seq, 1, value]` on this hardware,
+but this application does not expose or send LOD height. Those files are kept
+as historical protocol evidence and are excluded from the implemented command
+set and encoder tests.
 
 ### Macro event encoding
 
@@ -90,9 +90,9 @@ macro slot and erased on the physical mouse. See
 
 The wired 04f3:809e protocol is verified against the 69 wired captures
 (byte-for-byte encoder comparisons, checksum and acknowledgement checks) and
-against the physical mouse with seven opt-in hardware round-trip tests. The
+against the physical mouse with six opt-in hardware round-trip tests. The
 04f3:809f receiver is verified against its five captures for the shared
-feature-6 envelope, acknowledgement, status and the DPI/polling/LOD/lighting
+feature-6 envelope, acknowledgement, status and the DPI/polling/lighting
 writes; it has not been hardware-tested. Bluetooth configuration is out of
 scope and the application keeps its write gate closed. The remaining hardware
 questions are in

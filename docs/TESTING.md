@@ -20,36 +20,33 @@ go vet ./...
   class/vendor control request on the target. There are none in any capture,
   which is the evidence that the receiver has no separate initialization. It
   also summarizes every interrupt-IN report by endpoint and report ID, so the
-  tests can prove that the wired LOD captures 72/73 contain only interface-0
-  mouse reports and no input-report-4 status.
+  tests can prove that the historical wired command-5 captures 72/73 contain
+  only interface-0 mouse reports and no input-report-4 status.
 - Byte-for-byte encoder comparisons against the captures for reset, DPI X/Y
   (including the 100-DPI minimum), DPI colours, polling, lighting, power,
   sensor options and all 17 button captures (both 18-button packets).
-- Byte-for-byte comparisons with captures 67–71 for the receiver's DPI X/Y,
-  polling, LOD (1 mm and 2 mm) and lighting writes, plus its `GET_REPORT(6)`
+- Byte-for-byte comparisons with captures 67–69 for the receiver's DPI X/Y,
+  polling and lighting writes, plus its `GET_REPORT(6)`
   acknowledgements,
   input-report-4 status changes, target identity and configuration descriptor.
   The test also records that the receiver captures do not contain commands 1,
-  3, 7, 8, 15, 16 or 17. The LOD test specifically confirms that the checksum
-  at report offset 4 is not mistaken for a second payload byte.
-- Byte-for-byte comparisons with wired captures 72/73 for LOD 1 mm and 2 mm,
-  including the same wire layout as the receiver after normalizing the
-  sequence and checksum, plus proof that the wired captures contain no status
-  response or other HID class/vendor request.
+  3, 5, 7, 8, 15, 16 or 17. Captures 70–73 are retained as historical vendor
+  command-5 evidence and have no production encoder to compare against.
 - Every captured acknowledgement is parsed with the same strict 32-byte,
   report-ID-6, status-byte-1, zero-padding validator used by the sender.
   Malformed report IDs, lengths and payloads are rejected.
-- LOD encode/decode round-trips and rejection of unconfirmed values. A stored
-  flash LOD outside the captured 1/2 set is rejected instead of defaulting to
-  2 mm.
+- Power-down option tests: exactly 20, 10, 8, 5, 4, 3, 2 and 1 minutes are
+  accepted, unsupported values are rejected by validation and packet
+  building, and all eight values are compared byte-for-byte with captures 02
+  and 35–41. The flash read-back test normalizes an unsupported stored minute
+  count to the closest offered option.
 - Evidence-boundary tests: wired groups are all verified; the receiver lists
-  exactly DPI, polling, LOD and lighting as capture-verified and keeps the other
+  exactly DPI, polling and lighting as capture-verified and keeps the other
   shared groups unverified; Bluetooth lists no verified groups.
 - The real flash dump is decoded and checked for the 18-button layout, DPI,
   lighting, power, sensor, button and macro fields.
 - The old reference fixtures are still asserted for the macro encoders that
-  the Windows captures do not exercise; the LOD fixture is superseded by
-  captures 70–73.
+  the Windows captures do not exercise.
 - HID report-descriptor parsing: vendor collection detection, Push/Pop, report
   sizes, protocol gate, malformed/non-vendor/wrong-size descriptors.
 - Status parsing and implausible-report rejection, including mode 15.
@@ -86,12 +83,15 @@ go vet ./...
   CRUD/rename/duplicate/delete/import, macro round-trip, backups/restore,
   sequence high-water persistence, journal merge preserving other groups and
   schema-1 migration from 16 to 18 buttons and lighting mode 9 to mode 15.
+  Schema-2 migration normalizes unsupported power-down intervals and drops the
+  removed LOD field on the next save.
 - `internal/app`: token auth, startup/read-only endpoints doing no writes,
   explicit acknowledgement, active-profile requirement, per-group selection,
   no-change skipping, forced writes, page aliases, invalid groups, closed write
   gates, partial group failures, mock memory-read refusal, mock OS settings
   refusal, the per-mode apply warning for groups without receiver capture,
-  the LOD capability scope, and the factory-reset endpoint's explicit
+  the power-down option catalog, rejection of the removed LOD group, and the
+  factory-reset endpoint's explicit
   acknowledgement, standalone reset packet, record clearing and preservation of
   local profiles.
 
@@ -139,6 +139,8 @@ directories, starts geckodriver/Firefox headless, and checks:
 - macro creation and assignment on button 1;
 - the locked primary button;
 - the dark-theme settings path, local save and an explicit mock Apply;
+- the Performance page power down dropdown with exactly the eight supported
+  intervals and labels, a working selection, and no LOD control;
 - the Device page shows connection status and does not expose protocol
   diagnostics;
 - no document-level horizontal overflow at 820 px.
@@ -149,12 +151,13 @@ any non-stdlib Python package. It never opens hardware.
 The screenshots in `docs/screenshots/` were regenerated against the mock
 backend (`keys-light.png`, `keys-dark.png`, `performance-dark.png`,
 `lighting-dark.png`, `device-dark.png`). They intentionally show the **Demo**
-badge and are not physical-device evidence. The old diagnostic mode-matrix
+badge and are not physical-device evidence. `performance-dark.png` was
+regenerated for the power down dropdown and removed LOD control. The old diagnostic mode-matrix
 screenshot was removed because that panel is no longer part of the production
 GUI.
 
 ## Test evidence
 
 See [TEST_RESULTS.md](TEST_RESULTS.md) for the results from the build and test
-environment used for this project, including the 2026-12-17 wired-hardware
-round-trips.
+environment used for this project, including the 2026-12-18 automated pass and
+the historical 2026-12-17 wired-hardware round-trips.

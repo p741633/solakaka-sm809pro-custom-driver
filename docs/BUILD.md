@@ -75,9 +75,11 @@ go test ./...
 go vet ./...
 ```
 
-The protocol package's tests compare packet bytes to reference fixtures and
-need no hardware. The remaining tests use fake backends or the explicit mock
-backend. No test requires a physical SM809 Pro.
+The protocol package's tests compare generated packets byte-for-byte with the
+Windows USBPcap fixtures and need no hardware; the reference fixtures cover
+only the macro commands that the captures do not exercise. The remaining tests
+use fake backends or the explicit mock backend. No default test requires a
+physical SM809 Pro.
 
 Optional JavaScript syntax checks if Node is available:
 

@@ -3,7 +3,6 @@ package sm809pro
 import (
 	"bytes"
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -37,7 +36,7 @@ func TestDecodePhysicalSM809ProConfig(t *testing.T) {
 	if p.Performance.DPI.Colors != DefaultDPIColors {
 		t.Errorf("DPI colours = %v", p.Performance.DPI.Colors)
 	}
-	if p.Performance.PollingRateHz != 500 || p.Performance.LOD != 2 ||
+	if p.Performance.PollingRateHz != 500 ||
 		p.Performance.AngleSnap || !p.Performance.MotionSync || p.Performance.Ripple ||
 		p.Performance.SleepMinutes != 20 || !p.Performance.MoveWakeup || !p.Performance.MoveLightOff {
 		t.Errorf("performance = %+v", p.Performance)
@@ -118,10 +117,10 @@ func TestDecodeMouseRejectsBlankFlash(t *testing.T) {
 	}
 }
 
-// USBPcap 70-73 and the wired flash read-back agree that the LOD byte is 1 or
-// 2. A stored value outside that set must not silently become the profile
-// default (2 mm), because that would display a value the mouse did not report.
-func TestDecodeMouseRejectsUnknownStoredLOD(t *testing.T) {
+// USBPcap 02 and 35-41 map power-down intervals directly to the stored minute
+// count. A stored value outside the supported set is normalized to the closest
+// offered interval instead of being shown as an unsupported dropdown value.
+func TestDecodeMouseNormalizesUnsupportedStoredSleep(t *testing.T) {
 	cfg, err := os.ReadFile("testdata/flash/config_7C000_sm809pro.bin")
 	if err != nil {
 		t.Fatal(err)
@@ -129,31 +128,27 @@ func TestDecodeMouseRejectsUnknownStoredLOD(t *testing.T) {
 	base := append([]byte(nil), cfg[:ConfigLen]...)
 	for _, tc := range []struct {
 		value byte
-		mm    int
+		want  int
 	}{
-		{1, 1},
+		{10, 10},
+		{8, 8},
+		{5, 5},
+		{4, 4},
+		{3, 3},
 		{2, 2},
+		{1, 1},
+		{6, 5},
+		{7, 8},
+		{15, 20},
 	} {
 		c := append([]byte(nil), base...)
-		c[cfgLOD] = tc.value
+		c[cfgSleep] = tc.value
 		decoded, err := DecodeMouse(MouseMemory{Config: c, Macros: map[int][]byte{}}, 0x11)
 		if err != nil {
-			t.Fatalf("stored LOD %#x: %v", tc.value, err)
+			t.Fatalf("stored sleep %#x: %v", tc.value, err)
 		}
-		if decoded.Config.Performance.LOD != tc.mm {
-			t.Errorf("stored LOD %#x decoded as %d mm, want %d", tc.value, decoded.Config.Performance.LOD, tc.mm)
-		}
-	}
-	for _, value := range []byte{0x00, 0x03, 0xff} {
-		c := append([]byte(nil), base...)
-		c[cfgLOD] = value
-		_, err := DecodeMouse(MouseMemory{Config: c, Macros: map[int][]byte{}}, 0x11)
-		if err == nil {
-			t.Errorf("stored LOD %#x accepted and defaulted", value)
-			continue
-		}
-		if !strings.Contains(err.Error(), "lift-off distance") {
-			t.Errorf("stored LOD %#x error = %v", value, err)
+		if decoded.Config.Performance.SleepMinutes != tc.want {
+			t.Errorf("stored sleep %d decoded as %d, want %d", tc.value, decoded.Config.Performance.SleepMinutes, tc.want)
 		}
 	}
 }

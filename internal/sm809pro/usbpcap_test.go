@@ -264,8 +264,6 @@ func TestWirelessCapturesIdentifyTheReceiver(t *testing.T) {
 		"67-2.4ghz-dpi-1600-to-1400.pcapng",
 		"68-2.4ghz-polling-rate-500-to-1000.pcapng",
 		"69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng",
-		"70-mouse-lod-height-2mm-to-1mm.pcapng",
-		"71-mouse-lod-height-1mm-to-2mm.pcapng",
 	} {
 		c, ok := byFile[name]
 		if !ok {
@@ -325,80 +323,6 @@ func TestWirelessEncodersMatchCapturedCommands(t *testing.T) {
 		withReportID(EncodeLighting(1, 0x00ffff, 0x42, 0x01, captureSeq(captureWire(t, c, 0)))),
 		captureWire(t, c, 0))
 
-	// Capture 70: LOD 2 mm -> 1 mm through the receiver. The Windows
-	// application sends sub=1 followed by the single value byte 0x01. The
-	// checksum (inserted at wire index 4, before the value) is 0x0c.
-	c = byFile["70-mouse-lod-height-2mm-to-1mm.pcapng"]
-	compareWire(t, "wireless LOD 1 mm",
-		withReportID(EncodeLOD(1, captureSeq(captureWire(t, c, 0)))),
-		captureWire(t, c, 0))
-
-	// Capture 71: LOD 1 mm -> 2 mm, the second confirmed preset.
-	c = byFile["71-mouse-lod-height-1mm-to-2mm.pcapng"]
-	compareWire(t, "wireless LOD 2 mm",
-		withReportID(EncodeLOD(2, captureSeq(captureWire(t, c, 0)))),
-		captureWire(t, c, 0))
-}
-
-// TestWiredLODCapturesMatchCommandFiveEncoder covers the two wired LOD
-// captures (USBPcap 72 and 73). They use the same command-5 layout as the
-// receiver captures, but the wired captures contain no input-report-4 status
-// and no LOD read request. That is why the wired read-back path is the
-// settings flash (offset 0x76), not a HID response.
-func TestWiredLODCapturesMatchCommandFiveEncoder(t *testing.T) {
-	_, byFile := loadUSBCaptures(t)
-	cases := []struct {
-		name     string
-		mm       int
-		receiver string
-	}{
-		{"72-wired-mouse-lod-height-2mm-to-1mm.pcapng", 1, "70-mouse-lod-height-2mm-to-1mm.pcapng"},
-		{"73-wired-mouse-lod-height-1mm-to-2mm.pcapng", 2, "71-mouse-lod-height-1mm-to-2mm.pcapng"},
-	}
-	for _, tc := range cases {
-		c, ok := byFile[tc.name]
-		if !ok {
-			t.Fatalf("missing wired LOD capture %s", tc.name)
-		}
-		if c.TargetPID != "809e" || c.TargetMode != string(ModeWired) {
-			t.Fatalf("%s: target = %s/%s, want 809e/wired", tc.name, c.TargetPID, c.TargetMode)
-		}
-		if len(c.Sets) != 1 || len(c.Feature6Reads) != 1 {
-			t.Fatalf("%s: sets=%d acks=%d, want 1/1", tc.name, len(c.Sets), len(c.Feature6Reads))
-		}
-		if len(c.StatusReports) != 0 {
-			t.Fatalf("%s: unexpected status report; wired LOD has no status evidence", tc.name)
-		}
-		if len(c.OtherClassVendorRequests) != 0 {
-			t.Fatalf("%s: unexpected HID class/vendor request %+v", tc.name, c.OtherClassVendorRequests)
-		}
-		wire := captureWire(t, c, 0)
-		compareWire(t, "wired LOD "+tc.name,
-			withReportID(EncodeLOD(tc.mm, captureSeq(wire))), wire)
-		if err := ParseCommandAck(unhex(t, c.Feature6Reads[0].Data)); err != nil {
-			t.Fatalf("%s: captured acknowledgement rejected: %v", tc.name, err)
-		}
-		for _, in := range c.InterruptInputs {
-			if in.Endpoint != "0x81" || (in.ReportID != "0x00" && in.ReportID != "0x01") {
-				t.Errorf("%s: unexpected interrupt input %s report %s", tc.name, in.Endpoint, in.ReportID)
-			}
-		}
-
-		// The wired and receiver wires for the same operation must differ only
-		// in the rolling sequence (byte 2) and its checksum (byte 4).
-		radio := captureWire(t, byFile[tc.receiver], 0)
-		if len(wire) != len(radio) {
-			t.Fatalf("%s: wire length %d differs from receiver %d", tc.name, len(wire), len(radio))
-		}
-		for i := range wire {
-			if i == 2 || i == 4 {
-				continue
-			}
-			if wire[i] != radio[i] {
-				t.Fatalf("%s: wired byte %d = 0x%02x, receiver = 0x%02x", tc.name, i, wire[i], radio[i])
-			}
-		}
-	}
 }
 
 // TestWirelessCaptureEvidenceScope records which command groups the receiver
@@ -411,8 +335,6 @@ func TestWirelessCaptureEvidenceScope(t *testing.T) {
 		"67-2.4ghz-dpi-1600-to-1400.pcapng",
 		"68-2.4ghz-polling-rate-500-to-1000.pcapng",
 		"69-2.4ghz-color-[colorful breathing]-to-[starts twinkle].pcapng",
-		"70-mouse-lod-height-2mm-to-1mm.pcapng",
-		"71-mouse-lod-height-1mm-to-2mm.pcapng",
 	} {
 		c := byFile[name]
 		for i := range c.Sets {
@@ -428,18 +350,18 @@ func TestWirelessCaptureEvidenceScope(t *testing.T) {
 			}
 		}
 	}
-	for _, cmd := range []byte{2, 4, 5, 6} {
+	for _, cmd := range []byte{2, 4, 6} {
 		if !seen[cmd] {
 			t.Errorf("wireless captures do not contain command %d", cmd)
 		}
 	}
-	for _, cmd := range []byte{1, 3, 7, 8, 15, 16, 17} {
+	for _, cmd := range []byte{1, 3, 5, 7, 8, 15, 16, 17} {
 		if seen[cmd] {
 			t.Errorf("wireless captures unexpectedly contain command %d", cmd)
 		}
 	}
-	if got := WirelessCapturedGroups(); len(got) != 4 ||
-		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLOD || got[3] != GroupLight {
+	if got := WirelessCapturedGroups(); len(got) != 3 ||
+		got[0] != GroupDPI || got[1] != GroupPoll || got[2] != GroupLight {
 		t.Fatalf("wireless captured groups = %v", got)
 	}
 	unverified := UnverifiedGroupsForMode(ModeWireless)
@@ -447,9 +369,6 @@ func TestWirelessCaptureEvidenceScope(t *testing.T) {
 		if !contains(unverified, want) {
 			t.Errorf("wireless unverified groups %v do not contain %s", unverified, want)
 		}
-	}
-	if contains(unverified, GroupLOD) {
-		t.Errorf("wireless LOD is still listed as unverified: %v", unverified)
 	}
 	if len(VerifiedGroupsForMode(ModeWired)) != len(AllGroups) {
 		t.Errorf("wired verified groups = %v", VerifiedGroupsForMode(ModeWired))
@@ -504,22 +423,6 @@ func TestWirelessStatusReportsConfirmAppliedChanges(t *testing.T) {
 		t.Fatalf("lighting status after write = %d, want 1", last.LightingMode)
 	}
 
-	// Captures 70 and 71 are LOD-only; their single status keeps the earlier
-	// polling and lighting changes and reports no LOD field (LOD is not part
-	// of input report 4).
-	for _, name := range []string{
-		"70-mouse-lod-height-2mm-to-1mm.pcapng",
-		"71-mouse-lod-height-1mm-to-2mm.pcapng",
-	} {
-		st := parsed(name)
-		if len(st) != 1 {
-			t.Fatalf("%s: %d status reports, want 1", name, len(st))
-		}
-		if st[0].PollingCode != 1 || st[0].PollingHz != 1000 || st[0].LightingMode != 1 ||
-			st[0].Battery != 100 || st[0].Charge != ChargeBattery || st[0].Sensor != 0x11 || !st[0].Link {
-			t.Fatalf("%s status = %+v", name, st[0])
-		}
-	}
 }
 
 func contains(list []string, want string) bool {
@@ -582,15 +485,30 @@ func TestEncodersMatchCapturedCommands(t *testing.T) {
 		withReportID(EncodeLighting(6, 0x00ffff, 0x42, 0x01, captureSeq(captureWire(t, c, 0)))),
 		captureWire(t, c, 0))
 
-	// Command 7, power: sleep 20, wake off, lighting-off-while-moving on.
+	// Command 7, power. Capture 02 shows the wake-off variant; captures 35-41
+	// cover all eight power-down intervals offered by the UI. The minute count
+	// is stored directly, so every option has a byte-exact capture.
 	c = byFile["02-keep-motion-wakeup-unchecked.pcapng"]
 	compareWire(t, "power wake off",
 		withReportID(EncodePower(20, false, true, captureSeq(captureWire(t, c, 0)))),
 		captureWire(t, c, 0))
-	c = byFile["35-power-down-time-20min-to-10min.pcapng"]
-	compareWire(t, "power sleep 10",
-		withReportID(EncodePower(10, true, true, captureSeq(captureWire(t, c, 0)))),
-		captureWire(t, c, 0))
+	for _, tc := range []struct {
+		file    string
+		minutes int
+	}{
+		{"35-power-down-time-20min-to-10min.pcapng", 10},
+		{"36-power-down-time-10min-to-8min.pcapng", 8},
+		{"37-power-down-time-8min-to-5min.pcapng", 5},
+		{"38-power-down-time-5min-to-4min.pcapng", 4},
+		{"39-power-down-time-4min-to-3min.pcapng", 3},
+		{"40-power-down-time-3min-to-2min.pcapng", 2},
+		{"41-power-down-time-2min-to-1min.pcapng", 1},
+	} {
+		c = byFile[tc.file]
+		compareWire(t, "power down "+tc.file,
+			withReportID(EncodePower(tc.minutes, true, true, captureSeq(captureWire(t, c, 0)))),
+			captureWire(t, c, 0))
+	}
 
 	// Command 8, sensor options.
 	c = byFile["42-motion-sync-unchecked.pcapng"]

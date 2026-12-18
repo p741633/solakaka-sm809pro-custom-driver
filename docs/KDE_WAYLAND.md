@@ -67,7 +67,7 @@ read uses the new mode's VID:PID.
 
 The Performance page separates two levels:
 
-- **Mouse firmware**: DPI stages/colours, polling rate, lift-off distance,
+- **Mouse firmware**: DPI stages/colours, polling rate, power-down time,
   sensor options and power settings. These are local profile values and are
   sent only by **Apply to mouse**.
 - **KDE/KWin host settings**: pointer acceleration, scroll factor, natural

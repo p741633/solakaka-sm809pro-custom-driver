@@ -27,6 +27,10 @@ The extractor records the identity, the captured USB descriptors and all
 interrupt-IN report IDs so the tests can check the target identity and that no
 capture contains an unreported LOD response.
 
+LOD height is not implemented or exposed by this application. The command-5
+traffic in these files is retained as historical vendor-application evidence;
+no production encoder, decoder, command group or UI path consumes it.
+
 Usage:
     python3 tools/usbpcap_extract.py
     python3 tools/usbpcap_extract.py --dir usbpcap \
